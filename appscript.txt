@@ -1,0 +1,205 @@
+// INSTRUCTIONS:
+// 1. Open the Google Sheet you want to use for visitor data.
+// 2. Go to Extensions > Apps Script.
+// 3. Replace the placeholder code in Code.gs with this entire script.
+// 4. Update the SPECIAL_SHEET_ID with the ID of your second spreadsheet.
+// 5. Click the "Save project" icon.
+// 6. Click Deploy > New deployment.
+// 7. For "Select type", choose "Web app".
+// 8. In the dialog:
+//    - Description: "Visitor Management Web App"
+//    - Execute as: Me (your Google account)
+//    - Who has access: Anyone
+// 9. Click Deploy and AUTHORIZE the new permissions.
+// 10. Copy the provided Web app URL and ensure it's saved in the Visitor App's dashboard.
+
+const VISITORS_SHEET_NAME = "Visitors";
+const BRANCHES_SHEET_NAME = "Branches";
+const DIRECTORS_SHEET_NAME = "Directors";
+
+// --- CONFIGURATION FOR SPECIAL ROUTING ---
+// IMPORTANT: Replace with the ID of your second spreadsheet for Kirti & Sonal.
+// You can find this in the URL, e.g., https://docs.google.com/spreadsheets/d/YOUR_ID_HERE/edit
+const SPECIAL_SHEET_ID = "1HnQd-zYhMfsiuvnNLbIwM2ETvi3jxZ64pxvp-QLKFZk"; 
+const SPECIAL_SHEET_NAME = "Kirti & Sonal Visitors"; // The name of the tab in the second sheet.
+const SPECIAL_HOST_EMAILS = ["kirtik@mcciapune.com", "sonalp@mcciapune.com"];
+// -----------------------------------------
+
+// Column headers - defining them as constants ensures consistency.
+const VISITORS_HEADERS = ["Timestamp", "VisitorID", "Name", "Email", "Company", "Designation", "MobileNumber", "Purpose", "Host", "HostEmail", "BranchLocation"];
+const BRANCHES_HEADERS = ["Name", "Lat", "Lon"];
+const DIRECTORS_HEADERS = ["Name", "Email", "Location"];
+
+/**
+ * Helper function to get a sheet by name, or create it with headers if it doesn't exist.
+ */
+function getOrCreateSheet(spreadsheet, sheetName, headers) {
+  let sheet = spreadsheet.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet(sheetName);
+    const headerRange = sheet.getRange(1, 1, 1, headers.length);
+    headerRange.setValues([headers]);
+    headerRange.setFontWeight("bold");
+    sheet.setFrozenRows(1);
+    headers.forEach((_, i) => sheet.autoResizeColumn(i + 1));
+  } else if (sheet.getLastRow() === 0) {
+    const headerRange = sheet.getRange(1, 1, 1, headers.length);
+    headerRange.setValues([headers]);
+    headerRange.setFontWeight("bold");
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+/**
+ * Handles GET requests to fetch configuration data (branches and directors).
+ */
+function doGet(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const branchesSheet = getOrCreateSheet(ss, BRANCHES_SHEET_NAME, BRANCHES_HEADERS);
+    const directorsSheet = getOrCreateSheet(ss, DIRECTORS_SHEET_NAME, DIRECTORS_HEADERS);
+
+    const branchesData = branchesSheet.getLastRow() > 1 ? branchesSheet.getRange(2, 1, branchesSheet.getLastRow() - 1, BRANCHES_HEADERS.length).getValues() : [];
+    const branches = branchesData
+      .map(row => ({ name: row[0], lat: parseFloat(row[1]), lon: parseFloat(row[2]) }))
+      .filter(b => b.name && !isNaN(b.lat) && !isNaN(b.lon));
+
+    const directorsData = directorsSheet.getLastRow() > 1 ? directorsSheet.getRange(2, 1, directorsSheet.getLastRow() - 1, DIRECTORS_HEADERS.length).getValues() : [];
+    const directors = directorsData
+      .map(row => ({ name: row[0], email: row[1], location: row[2] }))
+      .filter(d => d.name && d.email && d.location);
+
+    const settings = { branches, directors };
+    return ContentService.createTextOutput(JSON.stringify(settings)).setMimeType(ContentService.MimeType.JSON);
+  } catch (error) {
+    Logger.log(`doGet Error: ${error.toString()} - Stack: ${error.stack}`);
+    return ContentService.createTextOutput(JSON.stringify({ error: `Failed to retrieve settings: ${error.message}` }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/**
+ * Handles POST requests to log a new visitor.
+ */
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  const success = lock.tryLock(30000);
+  if (!success) {
+    Logger.log('doPost Error: Could not obtain lock.');
+    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: "Server is busy, please try again." }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  try {
+    const data = JSON.parse(e.parameter.payload);
+    const requiredFields = ['id', 'name', 'email', 'purpose', 'host', 'branchLocation'];
+    const missingFields = requiredFields.filter(field => !data[field]);
+    if (missingFields.length > 0) {
+      throw new Error(`Missing required data fields: ${missingFields.join(', ')}`);
+    }
+    
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = getOrCreateSheet(ss, VISITORS_SHEET_NAME, VISITORS_HEADERS);
+
+    const newRow = VISITORS_HEADERS.map(header => {
+        switch(header) {
+            case "Timestamp": return new Date();
+            case "VisitorID": return data.id;
+            case "Name": return data.name;
+            case "Email": return data.email;
+            case "Company": return data.company || '';
+            case "Designation": return data.designation || '';
+            case "MobileNumber": return data.mobileNumber || '';
+            case "Purpose": return data.purpose;
+            case "Host": return data.host;
+            case "HostEmail": return data.hostEmail || '';
+            case "BranchLocation": return data.branchLocation;
+            default: return '';
+        }
+    });
+
+    // 1. ALWAYS append to the main sheet
+    sheet.appendRow(newRow);
+
+    // 2. CONDITIONALLY append to the special sheet if the host email matches
+    if (data.hostEmail && SPECIAL_HOST_EMAILS.includes(data.hostEmail.toLowerCase().trim())) {
+      try {
+        if (SPECIAL_SHEET_ID && SPECIAL_SHEET_ID !== "1HnQd-zYhMfsiuvnNLbIwM2ETvi3jxZ64pxvp-QLKFZk") {
+          const specialSpreadsheet = SpreadsheetApp.openById(SPECIAL_SHEET_ID);
+          const specialSheet = getOrCreateSheet(specialSpreadsheet, SPECIAL_SHEET_NAME, VISITORS_HEADERS);
+          specialSheet.appendRow(newRow);
+          Logger.log(`Successfully logged visitor for ${data.hostEmail} to special sheet.`);
+        } else {
+          Logger.log('Special sheet logging skipped: SPECIAL_SHEET_ID is not configured.');
+        }
+      } catch (specialSheetError) {
+        Logger.log(`doPost Special Sheet Error: Failed to write to special sheet. Error: ${specialSheetError.toString()}`);
+      }
+    }
+    
+    sheet.autoResizeColumn(3); // Name
+    sheet.autoResizeColumn(5); // Company
+    sheet.autoResizeColumn(8); // Purpose
+    
+    if (data.hostEmail && data.hostEmail.trim() !== '') {
+      sendCheckInEmail(data);
+    }
+    
+    return ContentService.createTextOutput(JSON.stringify({ status: "success", data: JSON.stringify(data) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (error) {
+    Logger.log(`doPost Error: ${error.toString()} - Data: ${e.parameter.payload} - Stack: ${error.stack}`);
+    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: `Server-side error: ${error.message}` }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Sends a formatted HTML email to the host.
+ */
+function sendCheckInEmail(data) {
+  const recipient = data.hostEmail;
+  if(!recipient) return;
+
+  const subject = `Visitor Arrival: ${data.name} at ${data.branchLocation}`;
+  const htmlBody = createEmailHtmlBody(data);
+  try {
+    MailApp.sendEmail({
+      to: recipient,
+      subject: subject,
+      htmlBody: htmlBody,
+      name: "Visitor Management System"
+    });
+  } catch (error) {
+    Logger.log(`Failed to send email to ${recipient}: ${error.toString()}`);
+  }
+}
+
+/**
+ * Creates a professional-looking HTML body for the notification email.
+ */
+function createEmailHtmlBody(data) {
+  const checkInTime = Utilities.formatDate(new Date(data.checkInTime), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+  return `
+    <html><body style="font-family: Arial, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+        <div style="max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
+            <h2 style="color: #005a9e; border-bottom: 2px solid #eee; padding-bottom: 10px;">Visitor Arrival Notification</h2>
+            <p>Dear ${data.host},</p>
+            <p>Your visitor, <strong>${data.name}</strong>, has checked in at the <strong>${data.branchLocation}</strong> office.</p>
+            <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+            <h3 style="color: #005a9e;">Visitor Details</h3>
+            <table style="border-collapse: collapse; width: 100%; font-size: 14px;">
+              <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px; background-color: #f7f7f7; width: 120px;"><strong>Name:</strong></td><td style="padding: 10px;">${data.name}</td></tr>
+              <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px; background-color: #f7f7f7; width: 120px;"><strong>Email:</strong></td><td style="padding: 10px;">${data.email || 'N/A'}</td></tr>
+              <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px; background-color: #f7f7f7; width: 120px;"><strong>Mobile:</strong></td><td style="padding: 10px;">${data.mobileNumber || 'N/A'}</td></tr>
+              <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px; background-color: #f7f7f7; width: 120px;"><strong>Company:</strong></td><td style="padding: 10px;">${data.company || 'N/A'}</td></tr>
+              <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px; background-color: #f7f7f7; width: 120px;"><strong>Purpose:</strong></td><td style="padding: 10px;">${data.purpose || 'N/A'}</td></tr>
+              <tr><td style="padding: 10px; background-color: #f7f7f7; width: 120px;"><strong>Check-in Time:</strong></td><td style="padding: 10px;">${checkInTime}</td></tr>
+            </table>
+            <p style="margin-top: 25px; font-size: 12px; color: #777; text-align: center;"><em>This is an automated email from the Visitor Management System.</em></p>
+        </div>
+    </body></html>`;
+}

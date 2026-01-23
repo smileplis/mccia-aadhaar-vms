@@ -1,0 +1,105 @@
+/**
+ * MCCIA Visitor Management System
+ * Main Server Entry Point
+ * 
+ * Uses Aadhaar Verifiable Credential Cross-Device Flow
+ * for secure visitor identity verification.
+ */
+
+require('dotenv').config();
+
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const path = require('path');
+
+// Import routes
+const apiRoutes = require('./routes/api');
+
+// Create Express app
+const app = express();
+const server = http.createServer(app);
+
+// Create Socket.io server
+const io = new Server(server, {
+    cors: {
+        origin: '*',
+        methods: ['GET', 'POST']
+    }
+});
+
+// Store io instance in app for access in routes
+app.set('io', io);
+
+// Middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Set view engine
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+
+// Static files
+app.use(express.static(path.join(__dirname, 'public')));
+
+// API routes
+app.use('/api', apiRoutes);
+
+// Main kiosk page
+app.get('/', (req, res) => {
+    res.render('index', {
+        title: 'MCCIA Visitor Management',
+        callbackUrl: process.env.CALLBACK_URL || `http://localhost:${process.env.PORT || 3000}/api/callback`
+    });
+});
+
+// Socket.io connection handling
+io.on('connection', (socket) => {
+    console.log(`Client connected: ${socket.id}`);
+
+    // Join a room for specific transaction
+    socket.on('join_session', (txnId) => {
+        socket.join(`session:${txnId}`);
+        console.log(`Socket ${socket.id} joined session: ${txnId}`);
+    });
+
+    // Leave session room
+    socket.on('leave_session', (txnId) => {
+        socket.leave(`session:${txnId}`);
+        console.log(`Socket ${socket.id} left session: ${txnId}`);
+    });
+
+    socket.on('disconnect', () => {
+        console.log(`Client disconnected: ${socket.id}`);
+    });
+});
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+    console.error('Server error:', err);
+    res.status(500).json({
+        error: 'Internal server error',
+        message: process.env.NODE_ENV === 'development' ? err.message : undefined
+    });
+});
+
+// 404 handler
+app.use((req, res) => {
+    res.status(404).json({ error: 'Not found' });
+});
+
+// Start server
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+    console.log(`
+╔════════════════════════════════════════════════════════════╗
+║       MCCIA Visitor Management System                      ║
+║       Aadhaar Verifiable Credential Integration            ║
+╠════════════════════════════════════════════════════════════╣
+║  Server running on: http://localhost:${PORT.toString().padEnd(24)}║
+║  Callback URL: ${(process.env.CALLBACK_URL || 'Not configured').padEnd(43)}║
+╚════════════════════════════════════════════════════════════╝
+  `);
+});
+
+module.exports = { app, server, io };

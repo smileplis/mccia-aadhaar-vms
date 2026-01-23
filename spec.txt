@@ -1,0 +1,172 @@
+Project Title: MCCIA Visitor Management System (Aadhaar Verifiable Credential)
+1. Executive Summary
+Goal: Build a secure, web-based Visitor Management System (VMS) for MCCIA that utilizes the "Cross-Device Flow" of the Aadhaar Verifiable Credential specification. Core Function: A reception kiosk (iPad/Web) displays a dynamic QR code. A visitor scans it with their Aadhaar App. The system instantly verifies their identity (Name, Photo, Mobile) and logs them in without manual data entry. Tech Stack: Node.js (Backend), Express.js, Socket.io (Real-time), SQLite (Database for MVP), HTML/TailwindCSS (Frontend).
+
+2. System Architecture
+The system consists of three main modules:
+
+The Verifier Portal (Frontend Kiosk): Displays the QR code and waits for real-time confirmation.
+
+The Backend API: Handles cryptographic signing, QR payload generation, and receives the webhook callback from UIDAI.
+
+The WebSocket Layer: Pushes the "Success" status from the backend to the frontend instantly.
+
+3. Functional Requirements (Detailed)
+Module A: The "Intent" Generator (QR Code Logic)
+
+Objective: Generate the specific, compressed QR code data required by the Aadhaar specification.
+
+1. Construct the JWT Payload
+
+Algorithm: RS256
+
+Key Fields:
+
+txn: Generate a unique UUID (v4) for every session.
+
+sc (Scope): A 64-character binary string requesting Name, Photo, and Mobile.
+
+Logic: The string is read Left-to-Right (MSB is left).
+
+Set Bit 5 (Resident Image) to 1.
+
+Set Bit 6 (Resident Name) to 1.
+
+Set Bit 37 (Mobile) to 1.
+
+Set all other bits to 0.
+
+Result String: 0000110000000000000000000000000000001000... (padded to 64 chars).
+
+cb (Callback URL): https://<YOUR_PUBLIC_DOMAIN>/api/callback.
+
+aud (Audience): Your domain (e.g., mccia.org).
+
+iss: Your App ID (Placeholder: mccia-verifier-v1).
+
+2. Compression Algorithm (Crucial) The AI agent MUST implement the specific compression flow defined in Section 5.2 of the spec:
+
+Sign: Create the JWT signed with a private RSA key.
+
+Byte Conversion: Convert the JWT string to a byte array using ISO-8859-1 encoding.
+
+Delimiter: Append the byte 255 (0xFF) to the end of the array.
+
+Gzip: Compress the resulting byte array using Gzip.
+
+BigInt Conversion: Treat the compressed byte array as a single large number (Big Endian) and convert it to a Big Integer.
+
+Base-10 String: Convert that Big Integer into a standard Base-10 string (digits 0-9).
+
+QR Generation: This final digit string is what goes into the QR code image.
+
+Module B: The Callback Handler (Verification)
+
+Objective: Receive and validate the data sent by the user's Aadhaar app.
+
+1. API Endpoint
+
+POST /api/callback
+
+Payload: Receives JSON containing txn and credential (the SD-JWT).
+
+2. Verification Logic (SD-JWT) The agent must implement SD-JWT verification:
+
+Step 1: Signature Check: Parse the JWT header and payload. Verify the signature against the UIDAI Public Key (Hardcode a placeholder key or fetch from a config file for now).
+
+Step 2: Disclosure Verification:
+
+The payload contains _sd (an array of hashes).
+
+The response also contains "Disclosures" (the actual data: Name, Mobile, Photo) separated by ~.
+
+Loop through each disclosure:
+
+Do not Base64 decode the disclosure string yet.
+
+Calculate the SHA-256 hash of the disclosure string.
+
+Check if this hash exists in the _sd array of the JWT.
+
+If it matches, Base64 decode the disclosure to get the value (e.g., ["salt", "ResidentName", "John Doe"]).
+
+Step 3: Store the verified Name, Photo (Base64 string), and Mobile in the database linked to the txn ID.
+
+Module C: Real-Time UI (The Kiosk)
+
+Objective: A seamless "Scan -> Success" experience.
+
+1. Frontend Logic
+
+On load, connect to Socket.io.
+
+Call API GET /api/generate-qr -> Receive the Base-10 String and txn ID.
+
+Render QR code using a library (like qrcode.react or qrcode in JS).
+
+Listen for a socket event: visit_verified:<txn_id>.
+
+On event trigger: Hide QR, show the User's Name and Photo with a "Access Granted" badge.
+
+4. Implementation Steps for the AI Agent
+Prompt to Agent: "You are a Senior Full Stack Engineer. Build this project step-by-step using Node.js, Express, and EJS."
+
+Phase 1: Setup & Utilities
+
+Initialize a Node.js project with express, socket.io, jsonwebtoken, pako (for Gzip), and qrcode.
+
+Create a utility class AadhaarQRGenerator:
+
+Implement the generateBigIntQR(jwt) function following the Sign -> ISO-8859-1 -> Append 255 -> Gzip -> BigInt -> Base10 pipeline.
+
+Use Node.js native BigInt for precision.
+
+Phase 2: Backend Core
+
+Create an in-memory store (or SQLite) to track active sessions: { txn_id: { status: 'pending', data: null } }.
+
+Create route GET /qr-data: Returns a new txn ID and the compressed QR string.
+
+Create route POST /callback:
+
+Accepts the SD-JWT.
+
+Crucial: Decodes the disclosures.
+
+Updates the session store with the user's data.
+
+Emits a socket event verified to the specific txn ID room.
+
+Phase 3: Frontend
+
+Build an EJS page that connects to the socket.
+
+Use a client-side library to render the QR code from the Base-10 string received.
+
+Add a sleek UI overlay that transitions from "Scan Code" to "Welcome [Name]" upon receiving the socket event.
+
+Phase 4: Security & Keys
+
+Generate a dummy private.pem (RSA key) for signing the requests (since we don't have a real UIDAI key yet, use a self-signed one for dev).
+
+Include a mock verifySignature function that validates the incoming token (for testing, assume the signature is valid or sign it with your own key pair to test the full loop).
+
+5. Nuances & "Gotchas" to Handle
+Bitmask Endianness: Ensure the binary string for sc is constructed correctly. If the agent gets it backward, the app will ask for "Address" instead of "Name."
+
+QR Capacity: The resulting Base-10 string will be large. The QR code library must be set to a high error correction level (Level 'L' or 'M' might be better for density) and version (auto-size).
+
+Photo Rendering: The "Resident Image" comes as a Base64 string inside the disclosure. The frontend must render this as <img src="data:image/jpeg;base64,..." />.
+
+6. Final Output Expectations
+I expect a fully functional project folder containing:
+
+server.js: The main entry point.
+
+utils/aadhaar-compression.js: The complex math logic.
+
+utils/sd-jwt-verifier.js: The verification logic.
+
+views/index.ejs: The Kiosk UI.
+
+README.md: Instructions to generate the keys and run the server.

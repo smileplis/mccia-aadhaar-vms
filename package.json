@@ -1,0 +1,31 @@
+{
+  "name": "mccia-visitor-management",
+  "version": "1.0.0",
+  "description": "MCCIA Visitor Management System using Aadhaar Verifiable Credentials",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "generate-keys": "openssl genrsa -out keys/private.pem 2048 && openssl rsa -in keys/private.pem -pubout -out keys/public.pem",
+    "test": "node --test test/*.test.js",
+    "test:integration": "node --test test/integration.test.js"
+  },
+  "keywords": [
+    "aadhaar",
+    "verifiable-credentials",
+    "visitor-management",
+    "qr-code"
+  ],
+  "author": "MCCIA",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^16.3.1",
+    "ejs": "^3.1.9",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "pako": "^2.1.0",
+    "qrcode": "^1.5.3",
+    "socket.io": "^4.7.2",
+    "uuid": "^9.0.1"
+  }
+}
