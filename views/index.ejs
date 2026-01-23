@@ -18,7 +18,7 @@
     <!-- Header -->
     <header class="header">
       <div class="logo">
-        <div class="logo-icon">M</div>
+        <img src="/mccia_logo.png" alt="MCCIA Logo" class="logo-image">
         <div class="logo-text">
           <h1>MCCIA</h1>
           <p>Visitor Management System</p>
@@ -463,7 +463,7 @@
     // Setup event listeners
     function setupEventListeners() {
       elements.branchSelect.addEventListener('change', (e) => populateHostSelect(e.target.value));
-      
+
       elements.purposeSelect.addEventListener('change', (e) => {
         const showOther = e.target.value === 'Other';
         elements.otherPurposeInput.classList.toggle('hidden', !showOther);
@@ -478,7 +478,7 @@
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => switchVerificationMode(btn.dataset.mode));
       });
-      
+
       elements.switchToManual.addEventListener('click', (e) => { e.preventDefault(); switchVerificationMode('manual'); });
 
       // Manual entry form
@@ -504,7 +504,7 @@
       document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.mode === mode));
       elements.aadhaarMode.classList.toggle('hidden', mode !== 'aadhaar');
       elements.manualMode.classList.toggle('hidden', mode !== 'manual');
-      
+
       if (mode === 'manual') {
         clearTimers();
       } else if (mode === 'aadhaar' && state.currentContext) {
@@ -516,11 +516,11 @@
     async function handlePreCheckinSubmit(e) {
       e.preventDefault();
       const formData = new FormData(e.target);
-      
+
       const hostId = formData.get('hostId');
       const host = state.employees.find(emp => emp.id === hostId);
       const branch = state.branches.find(b => b.id === formData.get('branchId'));
-      
+
       state.currentContext = {
         branchId: formData.get('branchId'),
         branchName: branch?.name || '',
@@ -530,11 +530,11 @@
         companyName: formData.get('companyName'),
         purpose: formData.get('purpose') === 'Other' ? formData.get('otherPurpose') : formData.get('purpose')
       };
-      
+
       showSection('verification');
       elements.contextHost.textContent = state.currentContext.hostName;
       elements.contextBranch.textContent = state.currentContext.branchName;
-      
+
       if (state.verificationMode === 'aadhaar') {
         await startAadhaarCheckin(state.currentContext);
       }
@@ -544,23 +544,23 @@
     async function startAadhaarCheckin(context) {
       try {
         elements.qrCode.innerHTML = '<div class="qr-loading"><div class="spinner"></div><p>Generating QR...</p></div>';
-        
+
         const response = await fetch('/api/start-checkin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(context)
         });
-        
+
         const data = await response.json();
         if (!data.success) throw new Error(data.message);
-        
+
         state.txnId = data.txnId;
         state.expiresAt = new Date(data.expiresAt);
         elements.txnId.textContent = data.txnId.substring(0, 8) + '...';
-        
+
         const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(data.qrData)}&margin=10`;
         elements.qrCode.innerHTML = `<img src="${qrUrl}" alt="Scan with Aadhaar App" />`;
-        
+
         startCountdown();
         clearTimeout(state.qrRefreshTimer);
         state.qrRefreshTimer = setTimeout(() => startAadhaarCheckin(context), config.qrRefreshInterval);
@@ -575,7 +575,7 @@
     async function handleManualSubmit(e) {
       e.preventDefault();
       const formData = new FormData(e.target);
-      
+
       const visitorData = {
         name: formData.get('name'),
         mobile: formData.get('mobile'),
@@ -585,14 +585,14 @@
         verifiedViaAadhaar: false,
         checkInTime: new Date().toISOString()
       };
-      
+
       try {
         const response = await fetch('/api/manual-checkin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(visitorData)
         });
-        
+
         const data = await response.json();
         if (data.success) {
           showSuccess(visitorData, false);
@@ -655,20 +655,20 @@
     async function extractWithOCR() {
       const imageSrc = elements.previewImage.src;
       if (!imageSrc) return;
-      
+
       elements.ocrStatus.textContent = '🔍 Extracting data...';
       elements.ocrStatus.classList.remove('hidden');
       elements.extractBtn.disabled = true;
-      
+
       try {
         const response = await fetch('/api/ocr-extract', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image: imageSrc })
         });
-        
+
         const data = await response.json();
-        
+
         if (data.success && data.extracted) {
           if (data.extracted.name) elements.visitorName.value = data.extracted.name;
           if (data.extracted.mobile) elements.visitorMobile.value = data.extracted.mobile;
@@ -713,7 +713,7 @@
       elements.verificationSection.classList.add('hidden');
       elements.successSection.classList.add('hidden');
       elements.successSection.classList.remove('animate');
-      
+
       if (section === 'preCheckin') elements.preCheckinSection.classList.remove('hidden');
       else if (section === 'verification') elements.verificationSection.classList.remove('hidden');
       else if (section === 'success') {
@@ -726,13 +726,13 @@
     function showSuccess(visitor, isAadhaarVerified = true) {
       clearTimers();
       stopCamera();
-      
+
       elements.successVisitorName.textContent = visitor.name || 'Visitor';
       elements.successVisitorCompany.textContent = visitor.companyName || '';
       elements.hostNotified.textContent = visitor.hostName || 'Host';
       elements.successVisitorBranch.textContent = visitor.branchName || '';
       elements.verifiedTime.textContent = new Date().toLocaleTimeString();
-      
+
       // Update verification badge
       const badge = elements.verificationBadge;
       if (isAadhaarVerified) {
@@ -742,16 +742,16 @@
         badge.innerHTML = '<span class="badge-icon">📝</span><span class="badge-text">Manual Check-in</span>';
         badge.className = 'verification-badge manual';
       }
-      
+
       if (visitor.photo) {
         elements.visitorPhoto.innerHTML = `<img src="data:image/jpeg;base64,${visitor.photo}" alt="Photo" />`;
       }
-      
+
       if (visitor.mobile) {
         elements.successVisitorMobile.textContent = visitor.mobile;
         elements.mobileDetail.style.display = 'flex';
       }
-      
+
       showSection('success');
     }
 
@@ -762,21 +762,21 @@
       state.txnId = null;
       state.currentContext = null;
       state.verificationMode = 'aadhaar';
-      
+
       elements.preCheckinForm.reset();
       elements.manualEntryForm.reset();
       elements.hostSelect.innerHTML = '<option value="">Select branch first...</option>';
       elements.hostSelect.disabled = true;
       elements.otherPurposeInput.classList.add('hidden');
       clearImage();
-      
+
       document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.mode === 'aadhaar'));
       elements.aadhaarMode.classList.remove('hidden');
       elements.manualMode.classList.add('hidden');
-      
+
       elements.visitorPhoto.innerHTML = '<div class="photo-placeholder"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg></div>';
       elements.mobileDetail.style.display = 'none';
-      
+
       showSection('preCheckin');
     }
 
@@ -804,7 +804,7 @@
 
     function updateConnectionStatus(status) {
       elements.connectionStatus.className = 'status-indicator ' + status;
-      elements.connectionStatus.querySelector('.status-text').textContent = 
+      elements.connectionStatus.querySelector('.status-text').textContent =
         status === 'connected' ? 'Connected' : status === 'disconnected' ? 'Disconnected' : 'Connecting...';
     }
 
