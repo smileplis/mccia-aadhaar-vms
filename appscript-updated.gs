@@ -82,7 +82,10 @@ function doGet(e) {
 
 /**
  * Handles POST requests to log a new visitor.
- * Updated to make email optional for Aadhaar-verified visitors.
+ * Updated to:
+ * 1. Handle BOTH raw JSON body (from Django) and form-encoded payload (from Node.js)
+ * 2. Make email optional for Aadhaar-verified visitors
+ * 3. Handle different field naming conventions
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -94,14 +97,62 @@ function doPost(e) {
   }
 
   try {
-    const data = JSON.parse(e.parameter.payload);
+    let data;
     
-    // For Aadhaar-verified visitors, email is optional
-    // Required fields: id, name, purpose, host, branchLocation
-    const requiredFields = ['id', 'name', 'purpose', 'host', 'branchLocation'];
-    const missingFields = requiredFields.filter(field => !data[field]);
-    if (missingFields.length > 0) {
-      throw new Error(`Missing required data fields: ${missingFields.join(', ')}`);
+    // Try to parse data from multiple sources
+    // 1. Raw JSON body (Django sends this way)
+    if (e.postData && e.postData.contents) {
+      try {
+        data = JSON.parse(e.postData.contents);
+        Logger.log("Parsed from raw JSON body");
+      } catch (jsonError) {
+        Logger.log("Failed to parse raw JSON: " + jsonError);
+      }
+    }
+    
+    // 2. Form-encoded payload (Node.js sends this way)
+    if (!data && e.parameter && e.parameter.payload) {
+      try {
+        data = JSON.parse(e.parameter.payload);
+        Logger.log("Parsed from form-encoded payload");
+      } catch (payloadError) {
+        Logger.log("Failed to parse payload: " + payloadError);
+      }
+    }
+    
+    // 3. Direct parameters (fallback)
+    if (!data && e.parameter) {
+      data = e.parameter;
+      Logger.log("Using direct parameters");
+    }
+    
+    if (!data) {
+      throw new Error("No valid data received");
+    }
+    
+    Logger.log("Received data: " + JSON.stringify(data));
+    
+    // Normalize field names (handle both camelCase from Django and original format)
+    const normalizedData = {
+      id: data.id || data.txnId || generateUUID(),
+      name: data.name || data.visitorName || '',
+      email: data.email || data.visitorEmail || '',
+      company: data.company || data.companyName || '',
+      designation: data.designation || data.visitorDesignation || '',
+      mobileNumber: data.mobileNumber || data.mobile || data.visitorMobile || '',
+      purpose: data.purpose || '',
+      host: data.host || data.hostName || '',
+      hostEmail: data.hostEmail || '',
+      branchLocation: data.branchLocation || data.branchName || '',
+      verifiedViaAadhaar: data.verifiedViaAadhaar === true || data.verifiedViaAadhaar === "true",
+      checkInTime: data.checkInTime || data.timestamp || new Date().toISOString()
+    };
+    
+    Logger.log("Normalized data: " + JSON.stringify(normalizedData));
+    
+    // Validate required fields - be lenient, at minimum need a name
+    if (!normalizedData.name || normalizedData.name.trim() === '') {
+      throw new Error('Missing required field: name');
     }
     
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -117,32 +168,33 @@ function doPost(e) {
     const newRow = VISITORS_HEADERS.map(header => {
         switch(header) {
             case "Timestamp": return new Date();
-            case "VisitorID": return data.id;
-            case "Name": return data.name;
-            case "Email": return data.email || '';
-            case "Company": return data.company || '';
-            case "Designation": return data.designation || '';
-            case "MobileNumber": return data.mobileNumber || '';
-            case "Purpose": return data.purpose;
-            case "Host": return data.host;
-            case "HostEmail": return data.hostEmail || '';
-            case "BranchLocation": return data.branchLocation;
-            case "VerifiedViaAadhaar": return data.verifiedViaAadhaar === true ? "Yes" : "No";
+            case "VisitorID": return normalizedData.id;
+            case "Name": return normalizedData.name;
+            case "Email": return normalizedData.email;
+            case "Company": return normalizedData.company;
+            case "Designation": return normalizedData.designation;
+            case "MobileNumber": return normalizedData.mobileNumber;
+            case "Purpose": return normalizedData.purpose;
+            case "Host": return normalizedData.host;
+            case "HostEmail": return normalizedData.hostEmail;
+            case "BranchLocation": return normalizedData.branchLocation;
+            case "VerifiedViaAadhaar": return normalizedData.verifiedViaAadhaar ? "Yes" : "No";
             default: return '';
         }
     });
 
     // 1. ALWAYS append to the main sheet
     sheet.appendRow(newRow);
+    Logger.log("Row appended to main sheet");
 
     // 2. CONDITIONALLY append to the special sheet if the host email matches
-    if (data.hostEmail && SPECIAL_HOST_EMAILS.includes(data.hostEmail.toLowerCase().trim())) {
+    if (normalizedData.hostEmail && SPECIAL_HOST_EMAILS.includes(normalizedData.hostEmail.toLowerCase().trim())) {
       try {
         if (SPECIAL_SHEET_ID && SPECIAL_SHEET_ID !== "YOUR_SPECIAL_SHEET_ID_HERE") {
           const specialSpreadsheet = SpreadsheetApp.openById(SPECIAL_SHEET_ID);
           const specialSheet = getOrCreateSheet(specialSpreadsheet, SPECIAL_SHEET_NAME, VISITORS_HEADERS);
           specialSheet.appendRow(newRow);
-          Logger.log(`Successfully logged visitor for ${data.hostEmail} to special sheet.`);
+          Logger.log(`Successfully logged visitor for ${normalizedData.hostEmail} to special sheet.`);
         }
       } catch (specialSheetError) {
         Logger.log(`doPost Special Sheet Error: Failed to write to special sheet. Error: ${specialSheetError.toString()}`);
@@ -154,19 +206,33 @@ function doPost(e) {
     sheet.autoResizeColumn(8); // Purpose
     
     // Send email notification
-    if (data.hostEmail && data.hostEmail.trim() !== '') {
-      sendCheckInEmail(data);
+    if (normalizedData.hostEmail && normalizedData.hostEmail.trim() !== '') {
+      sendCheckInEmail(normalizedData);
     }
     
-    return ContentService.createTextOutput(JSON.stringify({ status: "success", data: JSON.stringify(data) }))
+    Logger.log("Success! Visitor logged: " + normalizedData.name);
+    
+    return ContentService.createTextOutput(JSON.stringify({ 
+      status: "success", 
+      message: "Visitor logged successfully",
+      visitorId: normalizedData.id,
+      visitorName: normalizedData.name
+    }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (error) {
-    Logger.log(`doPost Error: ${error.toString()} - Data: ${e.parameter.payload} - Stack: ${error.stack}`);
+    Logger.log(`doPost Error: ${error.toString()} - Stack: ${error.stack}`);
     return ContentService.createTextOutput(JSON.stringify({ status: "error", message: `Server-side error: ${error.message}` }))
       .setMimeType(ContentService.MimeType.JSON);
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Generates a simple UUID for visitor ID
+ */
+function generateUUID() {
+  return 'visitor_' + new Date().getTime() + '_' + Math.random().toString(36).substr(2, 9);
 }
 
 /**

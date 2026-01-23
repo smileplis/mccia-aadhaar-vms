@@ -1,0 +1,14 @@
+# Django Aadhaar VMS
+
+Django>=4.2
+channels>=4.0
+channels-redis>=4.1
+daphne>=4.0
+djangorestframework>=3.14
+python-dotenv>=1.0
+pyjwt>=2.8
+cryptography>=41.0
+qrcode>=7.4
+Pillow>=10.0
+google-generativeai>=0.3
+requests>=2.31
