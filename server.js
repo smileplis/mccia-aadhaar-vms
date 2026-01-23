@@ -91,15 +91,34 @@ app.use((req, res) => {
 // Start server
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
+    const fs = require('fs');
+    const hasPrivateKey = fs.existsSync(path.join(__dirname, 'keys/private.pem'));
+    const hasGeminiKey = !!process.env.GEMINI_API_KEY;
+    const hasGoogleSheets = !!process.env.GOOGLE_SHEET_URL;
+
     console.log(`
-╔════════════════════════════════════════════════════════════╗
-║       MCCIA Visitor Management System                      ║
-║       Aadhaar Verifiable Credential Integration            ║
-╠════════════════════════════════════════════════════════════╣
-║  Server running on: http://localhost:${PORT.toString().padEnd(24)}║
-║  Callback URL: ${(process.env.CALLBACK_URL || 'Not configured').padEnd(43)}║
-╚════════════════════════════════════════════════════════════╝
-  `);
+╔══════════════════════════════════════════════════════════════════╗
+║         MCCIA Visitor Management System                          ║
+║         Aadhaar Verifiable Credential Integration                ║
+╠══════════════════════════════════════════════════════════════════╣
+║  🌐 Server URL:     http://localhost:${PORT}                            ║
+║  📡 Callback URL:   ${(process.env.CALLBACK_URL || 'Not configured').substring(0, 45).padEnd(45)}║
+╠══════════════════════════════════════════════════════════════════╣
+║  Configuration Status:                                           ║
+║    ${hasPrivateKey ? '✅' : '❌'} RSA Private Key    ${hasPrivateKey ? 'Loaded' : 'Missing (run: npm run generate-keys)'}       ║
+║    ${hasGeminiKey ? '✅' : '❌'} Gemini API Key     ${hasGeminiKey ? 'Configured (OCR enabled)' : 'Not set (OCR disabled)'}      ║
+║    ${hasGoogleSheets ? '✅' : '❌'} Google Sheets     ${hasGoogleSheets ? 'Configured' : 'Not configured'}                           ║
+╠══════════════════════════════════════════════════════════════════╣
+║  Endpoints:                                                      ║
+║    GET  /                    - Kiosk UI                          ║
+║    GET  /api/health          - Health check                      ║
+║    GET  /api/config          - Get branches & employees          ║
+║    POST /api/start-checkin   - Start Aadhaar check-in            ║
+║    POST /api/manual-checkin  - Manual entry check-in             ║
+║    POST /api/ocr-extract     - OCR business card extraction      ║
+║    POST /api/callback        - Aadhaar app callback              ║
+╚══════════════════════════════════════════════════════════════════╝
+    `);
 });
 
 module.exports = { app, server, io };

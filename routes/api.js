@@ -490,20 +490,26 @@ router.post('/manual-checkin', express.json(), async (req, res) => {
 /**
  * POST /api/ocr-extract
  * Extract data from business card image using Gemini AI
- * Note: Requires GEMINI_API_KEY environment variable
  */
 router.post('/ocr-extract', express.json({ limit: '10mb' }), async (req, res) => {
+    const timestamp = new Date().toISOString();
+    console.log(`\n${'='.repeat(60)}`);
+    console.log(`[OCR] 📷 OCR Request received at ${timestamp}`);
+
     try {
         const { image } = req.body;
 
         if (!image) {
+            console.log('[OCR] ❌ No image provided in request');
             return res.status(400).json({ error: 'No image provided' });
         }
+
+        console.log(`[OCR] 📦 Image received, size: ${(image.length / 1024).toFixed(2)} KB`);
 
         const geminiApiKey = process.env.GEMINI_API_KEY;
 
         if (!geminiApiKey) {
-            // Return empty result if no API key (OCR disabled)
+            console.log('[OCR] ⚠️ GEMINI_API_KEY not configured');
             return res.json({
                 success: false,
                 message: 'OCR not configured (GEMINI_API_KEY required)',
@@ -511,61 +517,114 @@ router.post('/ocr-extract', express.json({ limit: '10mb' }), async (req, res) =>
             });
         }
 
-        // Extract base64 data
-        const base64Data = image.split(',')[1] || image;
+        console.log(`[OCR] 🔑 API Key found: ${geminiApiKey.substring(0, 10)}...`);
 
-        // Call Gemini API
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`, {
+        // Extract base64 data
+        const base64Data = image.includes(',') ? image.split(',')[1] : image;
+        console.log(`[OCR] 🔄 Base64 data length: ${base64Data.length} chars`);
+
+        // Determine MIME type
+        let mimeType = 'image/jpeg';
+        if (image.includes('data:image/png')) mimeType = 'image/png';
+        else if (image.includes('data:image/webp')) mimeType = 'image/webp';
+        console.log(`[OCR] 🖼️ Detected MIME type: ${mimeType}`);
+
+        const prompt = `Analyze this business card or ID card image carefully. Extract the following information and return ONLY a valid JSON object:
+{
+  "name": "person's full name",
+  "email": "email address if visible",
+  "mobile": "phone/mobile number",
+  "designation": "job title or designation",
+  "company": "company or organization name"
+}
+Use null for any field that cannot be found. Do not include any other text, only the JSON object.`;
+
+        console.log('[OCR] 🚀 Calling Gemini API...');
+
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 contents: [{
                     parts: [
-                        { text: 'Extract contact information from this business card or ID. Return ONLY a JSON object with these fields (use null for missing): { "name": "full name", "email": "email address", "mobile": "phone number", "designation": "job title", "company": "company name" }' },
-                        { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
+                        { text: prompt },
+                        { inline_data: { mime_type: mimeType, data: base64Data } }
                     ]
                 }],
                 generationConfig: {
                     temperature: 0.1,
-                    maxOutputTokens: 500
+                    maxOutputTokens: 1000
                 }
             })
         });
 
+        console.log(`[OCR] 📥 Gemini API response status: ${response.status}`);
+
         const data = await response.json();
+
+        // Log full response for debugging
+        console.log('[OCR] 📋 Gemini API response:', JSON.stringify(data, null, 2).substring(0, 500) + '...');
+
+        if (data.error) {
+            console.log(`[OCR] ❌ Gemini API error: ${data.error.message}`);
+            return res.json({
+                success: false,
+                message: `Gemini API error: ${data.error.message}`,
+                extracted: null
+            });
+        }
 
         if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
             let text = data.candidates[0].content.parts[0].text;
-            // Extract JSON from response
+            console.log(`[OCR] 📝 Raw response text: ${text.substring(0, 200)}...`);
+
+            // Extract JSON from response (handle markdown code blocks)
+            text = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
             const jsonMatch = text.match(/\{[\s\S]*\}/);
+
             if (jsonMatch) {
-                const extracted = JSON.parse(jsonMatch[0]);
-                return res.json({
-                    success: true,
-                    extracted: {
-                        name: extracted.name || null,
-                        email: extracted.email || null,
-                        mobile: extracted.mobile || extracted.phone || null,
-                        designation: extracted.designation || extracted.title || null,
-                        company: extracted.company || null
-                    }
-                });
+                try {
+                    const extracted = JSON.parse(jsonMatch[0]);
+                    console.log('[OCR] ✅ Successfully extracted:', extracted);
+
+                    return res.json({
+                        success: true,
+                        extracted: {
+                            name: extracted.name || null,
+                            email: extracted.email || null,
+                            mobile: extracted.mobile || extracted.phone || null,
+                            designation: extracted.designation || extracted.title || null,
+                            company: extracted.company || null
+                        }
+                    });
+                } catch (parseError) {
+                    console.log(`[OCR] ❌ JSON parse error: ${parseError.message}`);
+                    console.log(`[OCR] Raw JSON: ${jsonMatch[0]}`);
+                }
+            } else {
+                console.log('[OCR] ⚠️ No JSON found in response');
             }
+        } else {
+            console.log('[OCR] ⚠️ Unexpected response structure');
         }
 
+        console.log('[OCR] ❌ Could not extract data from response');
         res.json({
             success: false,
-            message: 'Could not extract data',
+            message: 'Could not extract data from image',
             extracted: null
         });
 
     } catch (error) {
-        console.error('OCR extraction error:', error);
+        console.log(`[OCR] ❌ Exception: ${error.message}`);
+        console.log(`[OCR] Stack: ${error.stack}`);
         res.status(500).json({
             success: false,
             error: 'Extraction failed',
             message: error.message
         });
+    } finally {
+        console.log(`${'='.repeat(60)}\n`);
     }
 });
 
