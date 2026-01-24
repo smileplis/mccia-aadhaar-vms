@@ -2,8 +2,8 @@
 const { v4: uuidv4 } = require('uuid');
 const { generateQRSession } = require('../utils/aadhaar-compression');
 
-// In-memory session store (in production, use Redis/DB)
-const sessions = {};
+// Access shared session store
+const sessions = global.sessions || (global.sessions = {});
 
 module.exports = async (req, res) => {
     if (req.method !== 'POST') {
@@ -14,7 +14,10 @@ module.exports = async (req, res) => {
         const { branchId, branchName, hostName, hostEmail, company, purpose } = req.body;
         const txnId = uuidv4();
 
-        const callbackUrl = process.env.CALLBACK_URL || `https://${req.headers.host}/api/callback`;
+        // Auto-detect callback URL from request headers
+        const host = req.headers.host || 'localhost:3000';
+        const protocol = host.includes('localhost') ? 'http' : 'https';
+        const callbackUrl = process.env.CALLBACK_URL || `${protocol}://${host}/api/callback`;
 
         // Generate QR session data
         const qrData = generateQRSession({
@@ -23,7 +26,7 @@ module.exports = async (req, res) => {
             scopes: ['name', 'dob', 'gender', 'mobile']
         });
 
-        // Store session
+        // Store session with visitor context (for syncing later)
         sessions[txnId] = {
             txnId,
             status: 'pending',
@@ -36,11 +39,15 @@ module.exports = async (req, res) => {
             createdAt: new Date().toISOString()
         };
 
+        console.log('Session created:', txnId);
+
         res.json({
             success: true,
             txnId,
             qrData,
-            status: 'pending'
+            status: 'pending',
+            // Tell frontend to poll this endpoint for updates
+            statusUrl: `/api/session-status?txnId=${txnId}`
         });
 
     } catch (error) {
@@ -48,6 +55,3 @@ module.exports = async (req, res) => {
         res.status(500).json({ error: 'Failed to start check-in', message: error.message });
     }
 };
-
-// Export sessions for use in other endpoints
-module.exports.sessions = sessions;

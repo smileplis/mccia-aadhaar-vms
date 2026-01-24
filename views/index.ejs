@@ -10,7 +10,7 @@
   </title>
   <link rel="stylesheet" href="/style.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <!-- Polling-based updates for Vercel serverless compatibility -->
 </head>
 
 <body>
@@ -337,6 +337,7 @@
       expiresAt: null,
       countdownTimer: null,
       qrRefreshTimer: null,
+      pollingTimer: null, // For Vercel polling
       branches: [],
       employees: [],
       purposes: [],
@@ -345,8 +346,8 @@
       cameraStream: null
     };
 
-    // Socket.io connection
-    const socket = io();
+    // Polling interval for status updates (Vercel serverless doesn't support WebSocket)
+    const POLL_INTERVAL = 2000; // Check every 2 seconds
 
     // DOM Elements - will be populated after DOM loads
     let elements = {};
@@ -564,7 +565,9 @@
         startCountdown();
         clearTimeout(state.qrRefreshTimer);
         state.qrRefreshTimer = setTimeout(() => startAadhaarCheckin(context), config.qrRefreshInterval);
-        socket.emit('join_session', data.txnId);
+
+        // Start polling for verification status (Vercel serverless)
+        startPolling(data.txnId);
       } catch (error) {
         console.error('Aadhaar check-in error:', error);
         elements.qrCode.innerHTML = `<div class="qr-error"><p>Failed to generate QR</p><button onclick="startAadhaarCheckin(state.currentContext)">Retry</button></div>`;
@@ -705,6 +708,34 @@
     function clearTimers() {
       clearInterval(state.countdownTimer);
       clearTimeout(state.qrRefreshTimer);
+      clearInterval(state.pollingTimer);
+    }
+
+    // Polling for verification status (replaces WebSocket for Vercel)
+    function startPolling(txnId) {
+      clearInterval(state.pollingTimer);
+      state.pollingTimer = setInterval(async () => {
+        try {
+          const response = await fetch(`/api/session-status?txnId=${txnId}`);
+          const data = await response.json();
+
+          if (data.status === 'verified') {
+            clearInterval(state.pollingTimer);
+            showSuccess({
+              name: data.visitorData?.name || 'Visitor',
+              mobile: data.visitorData?.mobile,
+              ...state.currentContext
+            }, true);
+          } else if (data.status === 'failed') {
+            clearInterval(state.pollingTimer);
+            alert('Verification failed: ' + (data.error || 'Please try again'));
+          }
+        } catch (error) {
+          console.error('Polling error:', error);
+        }
+      }, POLL_INTERVAL);
+
+      updateConnectionStatus('connected');
     }
 
     // Show sections
@@ -795,18 +826,15 @@
       } catch (e) { console.error(e); }
     }
 
-    // Socket events
-    socket.on('connect', () => updateConnectionStatus('connected'));
-    socket.on('disconnect', () => updateConnectionStatus('disconnected'));
-    socket.on('visit_verified', (data) => {
-      if (data.txnId === state.txnId) showSuccess(data.visitor, true);
-    });
-
+    // Connection status display
     function updateConnectionStatus(status) {
       elements.connectionStatus.className = 'status-indicator ' + status;
       elements.connectionStatus.querySelector('.status-text').textContent =
-        status === 'connected' ? 'Connected' : status === 'disconnected' ? 'Disconnected' : 'Connecting...';
+        status === 'connected' ? 'Connected' : status === 'disconnected' ? 'Disconnected' : 'Ready';
     }
+
+    // Initialize as ready (polling mode)
+    setTimeout(() => updateConnectionStatus('disconnected'), 100);
 
     // Init
     document.addEventListener('DOMContentLoaded', init);
