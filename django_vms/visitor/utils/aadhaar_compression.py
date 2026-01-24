@@ -16,6 +16,30 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 
+# Cache for private key to avoid repeated disk I/O
+_PRIVATE_KEY_CACHE = None
+
+
+def get_private_key():
+    """
+    Load and cache the private key from disk.
+    Returns None if key file does not exist.
+    """
+    global _PRIVATE_KEY_CACHE
+    if _PRIVATE_KEY_CACHE is not None:
+        return _PRIVATE_KEY_CACHE
+
+    try:
+        private_key_path = settings.PRIVATE_KEY_PATH
+        if private_key_path.exists():
+            with open(private_key_path, 'r') as f:
+                _PRIVATE_KEY_CACHE = f.read()
+    except Exception as e:
+        logger.error(f"Failed to load private key: {e}")
+
+    return _PRIVATE_KEY_CACHE
+
+
 def generate_qr_session(visitor_context=None):
     """
     Generate a QR code session for Aadhaar verification.
@@ -46,12 +70,9 @@ def generate_qr_session(visitor_context=None):
     
     try:
         # Load private key for JWT signing
-        private_key_path = settings.PRIVATE_KEY_PATH
+        private_key = get_private_key()
         
-        if private_key_path.exists():
-            with open(private_key_path, 'r') as f:
-                private_key = f.read()
-            
+        if private_key:
             # Sign JWT with RS256
             token = jwt.encode(payload, private_key, algorithm='RS256')
             logger.info(f"JWT signed with RS256 for txn: {txn_id}")
