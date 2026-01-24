@@ -45,6 +45,21 @@ def parse_sd_jwt(sd_jwt: str) -> Tuple[str, List[str]]:
     return jwt_part, disclosures
 
 
+def compute_disclosure_hash(disclosure: str) -> str:
+    """
+    Compute SHA-256 hash of the disclosure.
+
+    Args:
+        disclosure: Base64url encoded disclosure
+
+    Returns:
+        Base64url encoded hash
+    """
+    disclosure_bytes = disclosure.encode('utf-8')
+    hash_bytes = hashlib.sha256(disclosure_bytes).digest()
+    return base64url_encode(hash_bytes)
+
+
 def verify_disclosure_hash(disclosure: str, expected_hash: str) -> bool:
     """
     Verify that a disclosure matches its hash in the JWT.
@@ -56,10 +71,7 @@ def verify_disclosure_hash(disclosure: str, expected_hash: str) -> bool:
     Returns:
         True if hash matches
     """
-    # Compute SHA-256 of disclosure
-    disclosure_bytes = disclosure.encode('utf-8')
-    hash_bytes = hashlib.sha256(disclosure_bytes).digest()
-    computed_hash = base64url_encode(hash_bytes)
+    computed_hash = compute_disclosure_hash(disclosure)
     
     return computed_hash == expected_hash
 
@@ -167,14 +179,14 @@ def verify_sd_jwt(sd_jwt: str, public_key: Optional[str] = None) -> Tuple[bool, 
         
         # Get _sd array with disclosure hashes
         sd_hashes = payload.get('_sd', [])
+        sd_hashes_set = set(sd_hashes)
         
         # Verify each disclosure hash
         verified_disclosures = []
         for disclosure in disclosures:
-            for sd_hash in sd_hashes:
-                if verify_disclosure_hash(disclosure, sd_hash):
-                    verified_disclosures.append(disclosure)
-                    break
+            computed_hash = compute_disclosure_hash(disclosure)
+            if computed_hash in sd_hashes_set:
+                verified_disclosures.append(disclosure)
         
         logger.info(f"Verified {len(verified_disclosures)}/{len(disclosures)} disclosures")
         
