@@ -31,11 +31,17 @@ try {
     console.error('Warning: Could not load config:', error.message);
 }
 
+// Optimization: Create employee map for O(1) lookup
+const employeesMap = new Map();
+if (config.employees && Array.isArray(config.employees)) {
+    config.employees.forEach(e => employeesMap.set(e.id, e));
+}
+
 // In-memory session store
 const sessions = new Map();
 
 // Session cleanup interval (every 5 minutes)
-setInterval(() => {
+const cleanupInterval = setInterval(() => {
     const now = new Date();
     for (const [txnId, session] of sessions) {
         if (new Date(session.expiresAt) < now) {
@@ -43,6 +49,7 @@ setInterval(() => {
         }
     }
 }, 5 * 60 * 1000);
+cleanupInterval.unref();
 
 /**
  * GET /api/config
@@ -83,7 +90,7 @@ router.post('/start-checkin', express.json(), (req, res) => {
 
         // Find branch and host details
         const branch = config.branches.find(b => b.id === branchId);
-        const host = config.employees.find(e => e.id === hostId);
+        const host = employeesMap.get(hostId);
 
         if (!branch || !host) {
             return res.status(404).json({ error: 'Branch or host not found' });
@@ -451,8 +458,8 @@ router.post('/manual-checkin', express.json(), async (req, res) => {
             branchId,
             branchName: branchName || config.branches.find(b => b.id === branchId)?.name || '',
             hostId,
-            hostName: hostName || config.employees.find(e => e.id === hostId)?.name || '',
-            hostEmail: hostEmail || config.employees.find(e => e.id === hostId)?.email || '',
+            hostName: hostName || employeesMap.get(hostId)?.name || '',
+            hostEmail: hostEmail || employeesMap.get(hostId)?.email || '',
             companyName: companyName || '',
             purpose: purpose || 'Business Visit',
             checkInTime: new Date().toISOString(),
