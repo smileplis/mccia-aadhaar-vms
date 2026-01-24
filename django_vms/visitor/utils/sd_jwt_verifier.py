@@ -99,17 +99,19 @@ def decode_disclosure(disclosure: str) -> Optional[Dict]:
     return None
 
 
-def extract_visitor_data(sd_jwt: str) -> Dict:
+def extract_visitor_data(sd_jwt: str, disclosures: Optional[List[str]] = None) -> Dict:
     """
     Extract visitor data from SD-JWT disclosures.
     
     Args:
         sd_jwt: The full SD-JWT string from UIDAI
+        disclosures: Optional list of disclosures (to avoid re-parsing)
     
     Returns:
         Dict with extracted visitor data (name, mobile, photo, etc.)
     """
-    jwt_part, disclosures = parse_sd_jwt(sd_jwt)
+    if disclosures is None:
+        jwt_part, disclosures = parse_sd_jwt(sd_jwt)
     
     visitor_data = {}
     
@@ -179,7 +181,7 @@ def verify_sd_jwt(sd_jwt: str, public_key: Optional[str] = None) -> Tuple[bool, 
         logger.info(f"Verified {len(verified_disclosures)}/{len(disclosures)} disclosures")
         
         # Extract visitor data
-        visitor_data = extract_visitor_data(sd_jwt)
+        visitor_data = extract_visitor_data(sd_jwt, disclosures=disclosures)
         
         # TODO: Implement actual signature verification with UIDAI public key
         # For now, we trust the disclosures if hashes match
