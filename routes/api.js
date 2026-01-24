@@ -31,6 +31,20 @@ try {
     console.error('Warning: Could not load config:', error.message);
 }
 
+// Helper to escape XML special characters to prevent injection/XSS
+function escapeXml(unsafe) {
+    if (!unsafe) return '';
+    return String(unsafe).replace(/[<>&'"]/g, function (c) {
+        switch (c) {
+            case '<': return '&lt;';
+            case '>': return '&gt;';
+            case '&': return '&amp;';
+            case '\'': return '&apos;';
+            case '"': return '&quot;';
+        }
+    });
+}
+
 // In-memory session store
 const sessions = new Map();
 
@@ -235,7 +249,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!txnId || !credential) {
             return res.status(400).type('application/xml').send(`
         <Response>
-          <TxnID>${txnId || 'unknown'}</TxnID>
+          <TxnID>${escapeXml(txnId) || 'unknown'}</TxnID>
           <ResponseCode>400</ResponseCode>
           <ResponseMsg>Invalid request format</ResponseMsg>
         </Response>
@@ -246,7 +260,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!session) {
             return res.status(404).type('application/xml').send(`
         <Response>
-          <TxnID>${txnId}</TxnID>
+          <TxnID>${escapeXml(txnId)}</TxnID>
           <ResponseCode>404</ResponseCode>
           <ResponseMsg>Session not found</ResponseMsg>
         </Response>
@@ -295,7 +309,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
 
         res.status(200).type('application/xml').send(`
       <Response>
-        <TxnID>${txnId}</TxnID>
+        <TxnID>${escapeXml(txnId)}</TxnID>
         <ResponseCode>200</ResponseCode>
         <ResponseMsg>Success</ResponseMsg>
       </Response>
