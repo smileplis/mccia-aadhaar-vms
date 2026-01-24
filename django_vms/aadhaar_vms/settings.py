@@ -148,6 +148,9 @@ JWT_EXPIRY_SECONDS = int(os.getenv('JWT_EXPIRY_SECONDS', '300'))
 PRIVATE_KEY_PATH = BASE_DIR / 'keys' / 'private.pem'
 PUBLIC_KEY_PATH = BASE_DIR / 'keys' / 'public.pem'
 
+# UIDAI Public Key for SD-JWT verification
+UIDAI_PUBLIC_KEY_PATH = os.getenv('UIDAI_PUBLIC_KEY_PATH', BASE_DIR / 'keys' / 'uidai_public.pem')
+
 # Google Sheets integration
 GOOGLE_SHEET_URL = os.getenv('GOOGLE_SHEET_URL', '')
 
