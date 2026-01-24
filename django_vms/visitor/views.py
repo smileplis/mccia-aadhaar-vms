@@ -10,6 +10,7 @@ import qrcode
 import io
 import requests
 from datetime import datetime
+from functools import lru_cache
 
 from django.conf import settings
 from django.http import JsonResponse
@@ -30,6 +31,7 @@ from .utils import generate_qr_session, verify_sd_jwt, extract_visitor_data
 logger = logging.getLogger(__name__)
 
 
+@lru_cache(maxsize=1)
 def load_config():
     """Load configuration from config.json"""
     import os
