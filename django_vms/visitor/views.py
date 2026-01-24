@@ -230,7 +230,16 @@ def aadhaar_callback(request):
         
         # Verify and extract data from SD-JWT
         if sd_jwt:
-            is_valid, visitor_data = verify_sd_jwt(sd_jwt)
+            # Load UIDAI public key
+            public_key = None
+            try:
+                if hasattr(settings, 'UIDAI_PUBLIC_KEY_PATH'):
+                    with open(settings.UIDAI_PUBLIC_KEY_PATH, 'r') as f:
+                        public_key = f.read()
+            except Exception as e:
+                logger.error(f"Could not load UIDAI public key: {e}")
+
+            is_valid, visitor_data = verify_sd_jwt(sd_jwt, public_key)
             
             if is_valid:
                 session.status = 'verified'

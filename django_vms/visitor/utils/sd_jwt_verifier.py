@@ -8,6 +8,7 @@ import base64
 import json
 import logging
 from typing import Dict, List, Optional, Tuple
+import jwt
 
 logger = logging.getLogger(__name__)
 
@@ -155,15 +156,13 @@ def verify_sd_jwt(sd_jwt: str, public_key: Optional[str] = None) -> Tuple[bool, 
     try:
         jwt_part, disclosures = parse_sd_jwt(sd_jwt)
         
-        # Decode JWT header and payload (without verification for now)
-        jwt_parts = jwt_part.split('.')
-        if len(jwt_parts) != 3:
-            logger.error("Invalid JWT format")
+        # Verify signature if public key is provided
+        if public_key:
+            # Verify signature using RS256 (standard for UIDAI/OIDC)
+            payload = jwt.decode(jwt_part, public_key, algorithms=["RS256"])
+        else:
+            logger.error("No public key provided for SD-JWT verification")
             return False, {}
-        
-        # Decode payload
-        payload_bytes = base64url_decode(jwt_parts[1])
-        payload = json.loads(payload_bytes)
         
         # Get _sd array with disclosure hashes
         sd_hashes = payload.get('_sd', [])
@@ -181,12 +180,13 @@ def verify_sd_jwt(sd_jwt: str, public_key: Optional[str] = None) -> Tuple[bool, 
         # Extract visitor data
         visitor_data = extract_visitor_data(sd_jwt)
         
-        # TODO: Implement actual signature verification with UIDAI public key
-        # For now, we trust the disclosures if hashes match
-        is_valid = len(verified_disclosures) > 0 or len(disclosures) > 0
+        is_valid = True
         
         return is_valid, visitor_data
         
+    except jwt.InvalidSignatureError:
+        logger.error("SD-JWT signature verification failed")
+        return False, {}
     except Exception as e:
         logger.error(f"SD-JWT verification failed: {e}")
         return False, {}
