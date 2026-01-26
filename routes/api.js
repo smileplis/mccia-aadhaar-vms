@@ -6,6 +6,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const rateLimit = require('express-rate-limit');
 const router = express.Router();
 
 const { generateQRSession } = require('../utils/aadhaar-compression');
@@ -34,6 +35,15 @@ try {
 // In-memory session store
 const sessions = new Map();
 
+// Rate limiter for sensitive endpoints
+const limiter = rateLimit({
+    windowMs: 1 * 60 * 1000, // 1 minute
+    limit: 10, // Limit each IP to 10 requests per `windowMs`
+    standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+    legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+    message: { error: 'Too many requests, please try again later.' }
+});
+
 // Session cleanup interval (every 5 minutes)
 setInterval(() => {
     const now = new Date();
@@ -42,7 +52,7 @@ setInterval(() => {
             sessions.delete(txnId);
         }
     }
-}, 5 * 60 * 1000);
+}, 5 * 60 * 1000).unref();
 
 /**
  * GET /api/config
@@ -70,7 +80,7 @@ router.get('/employees/:branchId', (req, res) => {
  * POST /api/start-checkin
  * Start a check-in session with visitor context
  */
-router.post('/start-checkin', express.json(), (req, res) => {
+router.post('/start-checkin', limiter, express.json(), (req, res) => {
     try {
         const { branchId, hostId, companyName, purpose, otherPurpose } = req.body;
 
@@ -431,7 +441,7 @@ async function syncToGoogleSheets(visitorData) {
  * POST /api/manual-checkin
  * Manual check-in without Aadhaar verification
  */
-router.post('/manual-checkin', express.json(), async (req, res) => {
+router.post('/manual-checkin', limiter, express.json(), async (req, res) => {
     try {
         const { name, mobile, email, designation, branchId, branchName, hostId, hostName, hostEmail, companyName, purpose } = req.body;
 
@@ -491,7 +501,7 @@ router.post('/manual-checkin', express.json(), async (req, res) => {
  * POST /api/ocr-extract
  * Extract data from business card image using Gemini AI
  */
-router.post('/ocr-extract', express.json({ limit: '10mb' }), async (req, res) => {
+router.post('/ocr-extract', limiter, express.json({ limit: '10mb' }), async (req, res) => {
     const timestamp = new Date().toISOString();
     console.log(`\n${'='.repeat(60)}`);
     console.log(`[OCR] 📷 OCR Request received at ${timestamp}`);
