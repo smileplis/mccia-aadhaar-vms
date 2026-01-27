@@ -10,6 +10,7 @@ const router = express.Router();
 
 const { generateQRSession } = require('../utils/aadhaar-compression');
 const { verifySDJWT, extractVisitorData } = require('../utils/sd-jwt-verifier');
+const rateLimit = require('../utils/rate-limiter');
 
 // Load RSA private key
 const privateKeyPath = path.join(__dirname, '../keys/private.pem');
@@ -35,7 +36,7 @@ try {
 const sessions = new Map();
 
 // Session cleanup interval (every 5 minutes)
-setInterval(() => {
+const cleanupInterval = setInterval(() => {
     const now = new Date();
     for (const [txnId, session] of sessions) {
         if (new Date(session.expiresAt) < now) {
@@ -43,6 +44,18 @@ setInterval(() => {
         }
     }
 }, 5 * 60 * 1000);
+
+// Allow process to exit even if this interval is running
+if (cleanupInterval.unref) {
+    cleanupInterval.unref();
+}
+
+// Rate limiters
+const sensitiveLimiter = rateLimit({
+    windowMs: 60 * 1000, // 1 minute
+    max: 10, // limit each IP to 10 requests per minute
+    message: 'Too many requests, please try again later.'
+});
 
 /**
  * GET /api/config
@@ -70,7 +83,7 @@ router.get('/employees/:branchId', (req, res) => {
  * POST /api/start-checkin
  * Start a check-in session with visitor context
  */
-router.post('/start-checkin', express.json(), (req, res) => {
+router.post('/start-checkin', sensitiveLimiter, express.json(), (req, res) => {
     try {
         const { branchId, hostId, companyName, purpose, otherPurpose } = req.body;
 
@@ -431,7 +444,7 @@ async function syncToGoogleSheets(visitorData) {
  * POST /api/manual-checkin
  * Manual check-in without Aadhaar verification
  */
-router.post('/manual-checkin', express.json(), async (req, res) => {
+router.post('/manual-checkin', sensitiveLimiter, express.json(), async (req, res) => {
     try {
         const { name, mobile, email, designation, branchId, branchName, hostId, hostName, hostEmail, companyName, purpose } = req.body;
 
@@ -491,7 +504,7 @@ router.post('/manual-checkin', express.json(), async (req, res) => {
  * POST /api/ocr-extract
  * Extract data from business card image using Gemini AI
  */
-router.post('/ocr-extract', express.json({ limit: '10mb' }), async (req, res) => {
+router.post('/ocr-extract', sensitiveLimiter, express.json({ limit: '10mb' }), async (req, res) => {
     const timestamp = new Date().toISOString();
     console.log(`\n${'='.repeat(60)}`);
     console.log(`[OCR] 📷 OCR Request received at ${timestamp}`);
