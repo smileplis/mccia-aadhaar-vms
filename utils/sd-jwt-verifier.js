@@ -193,7 +193,7 @@ function verifySDJWT(sdJwt, publicKey = null) {
         result.jwtPayload = decoded.payload;
         result.jwtHeader = decoded.header;
 
-        // Step 3: Verify signature (if public key provided)
+        // Step 3: Verify signature
         if (publicKey) {
             result.signatureValid = verifyJWTSignature(jwtToken, publicKey);
             if (!result.signatureValid) {
@@ -201,8 +201,10 @@ function verifySDJWT(sdJwt, publicKey = null) {
                 return result;
             }
         } else {
-            // For development/testing, skip signature verification
-            result.signatureValid = null; // null indicates not verified
+            // CRITICAL: Enforce signature verification
+            result.signatureValid = false;
+            result.errors.push('Missing public key: Signature verification is required');
+            return result;
         }
 
         // Step 4: Get _sd array from payload

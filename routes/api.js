@@ -21,6 +21,12 @@ try {
     console.error('Warning: Could not load private key:', error.message);
 }
 
+// Load UIDAI Public Key for verification
+const uidaiPublicKey = process.env.UIDAI_PUBLIC_KEY;
+if (!uidaiPublicKey) {
+    console.error('Warning: UIDAI_PUBLIC_KEY not set. SD-JWT verification will fail.');
+}
+
 // Load configuration data
 const configPath = path.join(__dirname, '../data/config.json');
 let config = { branches: [], employees: [], purposes: [] };
@@ -254,7 +260,20 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         }
 
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const verificationResult = verifySDJWT(credential, uidaiPublicKey);
+
+        if (!verificationResult.valid) {
+            console.error('Verification failed:', verificationResult.errors);
+            const errorMsg = (verificationResult.errors[0] || 'Invalid credential').replace(/[<>&'"]/g, '');
+             return res.status(400).type('application/xml').send(`
+        <Response>
+          <TxnID>${txnId}</TxnID>
+          <ResponseCode>400</ResponseCode>
+          <ResponseMsg>Verification failed: ${errorMsg}</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
