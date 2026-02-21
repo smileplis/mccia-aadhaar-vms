@@ -10,6 +10,7 @@ const router = express.Router();
 
 const { generateQRSession } = require('../utils/aadhaar-compression');
 const { verifySDJWT, extractVisitorData } = require('../utils/sd-jwt-verifier');
+const { sanitizeXml } = require('../utils/xml-sanitizer');
 
 // Load RSA private key
 const privateKeyPath = path.join(__dirname, '../keys/private.pem');
@@ -35,7 +36,7 @@ try {
 const sessions = new Map();
 
 // Session cleanup interval (every 5 minutes)
-setInterval(() => {
+const cleanupInterval = setInterval(() => {
     const now = new Date();
     for (const [txnId, session] of sessions) {
         if (new Date(session.expiresAt) < now) {
@@ -43,6 +44,8 @@ setInterval(() => {
         }
     }
 }, 5 * 60 * 1000);
+// Unref to allow tests to exit cleanly
+cleanupInterval.unref();
 
 /**
  * GET /api/config
@@ -235,7 +238,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!txnId || !credential) {
             return res.status(400).type('application/xml').send(`
         <Response>
-          <TxnID>${txnId || 'unknown'}</TxnID>
+          <TxnID>${sanitizeXml(txnId || 'unknown')}</TxnID>
           <ResponseCode>400</ResponseCode>
           <ResponseMsg>Invalid request format</ResponseMsg>
         </Response>
@@ -246,7 +249,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!session) {
             return res.status(404).type('application/xml').send(`
         <Response>
-          <TxnID>${txnId}</TxnID>
+          <TxnID>${sanitizeXml(txnId)}</TxnID>
           <ResponseCode>404</ResponseCode>
           <ResponseMsg>Session not found</ResponseMsg>
         </Response>
@@ -295,7 +298,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
 
         res.status(200).type('application/xml').send(`
       <Response>
-        <TxnID>${txnId}</TxnID>
+        <TxnID>${sanitizeXml(txnId)}</TxnID>
         <ResponseCode>200</ResponseCode>
         <ResponseMsg>Success</ResponseMsg>
       </Response>
