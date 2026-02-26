@@ -1,0 +1,4 @@
+## 2024-05-22 - [Reflected XML Injection via JSON Input]
+**Vulnerability:** Reflected XML Injection in `/api/callback`. The endpoint accepts both XML and JSON input. While XML input is parsed via regex (which incidentally prevents injection of `<` characters), JSON input is parsed directly and its properties (`txn` or `txnId`) are reflected verbatim into an XML error response. This allowed injecting XML tags (e.g., `<script>`).
+**Learning:** Input validation/sanitization mechanisms must be consistent across all supported content types. A regex check on one path (XML string) does not protect another path (JSON object). Also, manually constructing XML responses using template literals without escaping is dangerous.
+**Prevention:** Always use a dedicated XML builder or sanitizer when constructing XML responses. Ensure all input paths (XML, JSON, Form data) are subject to the same validation rules.
