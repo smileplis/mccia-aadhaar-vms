@@ -253,8 +253,20 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
       `.trim());
         }
 
+        const publicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!publicKey) {
+            console.error('Server configuration error: Public key missing');
+            return res.status(500).type('application/xml').send(`
+        <Response>
+          <TxnID>${txnId}</TxnID>
+          <ResponseCode>500</ResponseCode>
+          <ResponseMsg>Server configuration error: Public key missing</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const verificationResult = verifySDJWT(credential, publicKey);
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
