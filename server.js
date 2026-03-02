@@ -20,10 +20,13 @@ const apiRoutes = require('./routes/api');
 const app = express();
 const server = http.createServer(app);
 
+// Secure CORS configuration to prevent unauthorized WebSocket connections
+const allowedOrigin = process.env.CORS_ORIGIN || (process.env.DOMAIN ? `https://${process.env.DOMAIN}` : 'http://localhost:3000');
+
 // Create Socket.io server
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        origin: allowedOrigin,
         methods: ['GET', 'POST']
     }
 });
