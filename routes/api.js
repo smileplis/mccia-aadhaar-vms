@@ -253,8 +253,32 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
       `.trim());
         }
 
+        const uidaiPublicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!uidaiPublicKey) {
+            console.error('CRITICAL: UIDAI_PUBLIC_KEY not configured. Cannot verify SD-JWT.');
+            return res.status(500).type('application/xml').send(`
+        <Response>
+          <TxnID>${txnId}</TxnID>
+          <ResponseCode>500</ResponseCode>
+          <ResponseMsg>Server configuration error</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const verificationResult = verifySDJWT(credential, uidaiPublicKey);
+
+        if (!verificationResult.valid) {
+            console.error(`SD-JWT Verification failed for txn ${txnId}:`, verificationResult.errors);
+            return res.status(401).type('application/xml').send(`
+        <Response>
+          <TxnID>${txnId}</TxnID>
+          <ResponseCode>401</ResponseCode>
+          <ResponseMsg>Invalid credential</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
