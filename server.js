@@ -21,9 +21,15 @@ const app = express();
 const server = http.createServer(app);
 
 // Create Socket.io server
+const SOCKET_PORT = process.env.PORT || 3000;
+const allowedOrigins = [
+    `http://localhost:${SOCKET_PORT}`,
+    process.env.DOMAIN ? `https://${process.env.DOMAIN}` : null
+].filter(Boolean);
+
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        origin: allowedOrigins,
         methods: ['GET', 'POST']
     }
 });
