@@ -1,0 +1,6 @@
+# Sentinel's Journal
+
+## 2025-03-08 - XML Injection Risk in Manual XML Construction
+**Vulnerability:** The application was manually constructing XML responses by interpolating user-controlled input (`txnId`) directly into the XML string (e.g., `<TxnID>${txnId}</TxnID>`) without proper sanitization. This allows an attacker to inject arbitrary XML tags by providing a malicious `txnId` containing characters like `<`, `>`, and `&`.
+**Learning:** When generating XML responses dynamically, especially when parsing formats where standard tooling might not automatically sanitize inputs, directly inserting variables poses a high risk of XML injection. Even seemingly benign fields like a transaction ID must be sanitized if they originate from user input.
+**Prevention:** Always use proper XML serialization libraries or ensure that any dynamic data inserted into XML strings is properly escaped (e.g., replacing `<`, `>`, `&`, `"`, `'` with their corresponding HTML/XML entities) to neutralize injection attempts.
