@@ -30,9 +30,16 @@ module.exports = async (req, res) => {
         }
 
         // Verify and extract data from SD-JWT
-        const verified = verifySDJWT(credential);
+        // 🛡️ Sentinel Security Fix: Enforce public key verification to prevent forged Aadhaar credentials
+        const publicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!publicKey) {
+            console.error('Critical Security Error: UIDAI_PUBLIC_KEY is missing, rejecting verification');
+            return res.status(500).json({ error: 'Server configuration error' });
+        }
 
-        if (!verified.valid) {
+        const verified = verifySDJWT(credential, publicKey);
+
+        if (!verified.valid || !verified.signatureValid) {
             sessions[txn_id] = {
                 ...sessions[txn_id],
                 status: 'failed',

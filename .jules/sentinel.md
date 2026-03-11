@@ -1,0 +1,4 @@
+## 2025-03-11 - [SD-JWT Signature Verification Bypass]
+**Vulnerability:** The Aadhaar SD-JWT callback endpoints (`/api/callback` and `api/callback.js`) accepted verifiable credentials without validating the JWT signature because `verifySDJWT()` was called with `null` or an omitted public key.
+**Learning:** In development environments, it's common to bypass signature verification to test features. However, failing to enforce signature validation before going to production completely breaks the trust model of Verifiable Credentials, allowing attackers to forge identities.
+**Prevention:** Always enforce signature validation by explicitly requiring the public key parameter in cryptographic functions. Make missing key configurations fail-secure (e.g., throwing a `500` error) rather than defaulting to permissive validation.
