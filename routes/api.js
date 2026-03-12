@@ -232,10 +232,22 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
             credential = req.body.credential || req.body.Credential;
         }
 
+        // Sanitize txnId to prevent XML Injection
+        const safeTxnId = String(txnId || 'unknown').replace(/[<>&'"]/g, (char) => {
+            switch (char) {
+                case '<': return '&lt;';
+                case '>': return '&gt;';
+                case '&': return '&amp;';
+                case "'": return '&apos;';
+                case '"': return '&quot;';
+                default: return char;
+            }
+        });
+
         if (!txnId || !credential) {
             return res.status(400).type('application/xml').send(`
         <Response>
-          <TxnID>${txnId || 'unknown'}</TxnID>
+          <TxnID>${safeTxnId}</TxnID>
           <ResponseCode>400</ResponseCode>
           <ResponseMsg>Invalid request format</ResponseMsg>
         </Response>
@@ -246,7 +258,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!session) {
             return res.status(404).type('application/xml').send(`
         <Response>
-          <TxnID>${txnId}</TxnID>
+          <TxnID>${safeTxnId}</TxnID>
           <ResponseCode>404</ResponseCode>
           <ResponseMsg>Session not found</ResponseMsg>
         </Response>
@@ -295,7 +307,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
 
         res.status(200).type('application/xml').send(`
       <Response>
-        <TxnID>${txnId}</TxnID>
+        <TxnID>${safeTxnId}</TxnID>
         <ResponseCode>200</ResponseCode>
         <ResponseMsg>Success</ResponseMsg>
       </Response>

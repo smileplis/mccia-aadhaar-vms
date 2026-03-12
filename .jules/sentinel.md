@@ -1,0 +1,4 @@
+## 2025-03-12 - [XML Injection in Callback]
+**Vulnerability:** In `routes/api.js`, the `txnId` parsed from incoming XML/JSON via regex/JSON in the `/api/callback` endpoint was being reflected directly into an XML response without any sanitization or escaping.
+**Learning:** Even though we parse using Regex to mitigate XXE (XML External Entity) attacks, reflecting unsanitized input back into an XML response allows an attacker to inject arbitrary XML elements, potentially altering the structure of the response payload.
+**Prevention:** Always escape data before reflecting it into an XML payload. Replace `<`, `>`, `&`, `'`, and `"` with their respective HTML entities (`&lt;`, `&gt;`, `&amp;`, `&apos;`, `&quot;`).
