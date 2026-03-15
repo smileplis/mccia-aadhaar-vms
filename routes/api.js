@@ -235,7 +235,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!txnId || !credential) {
             return res.status(400).type('application/xml').send(`
         <Response>
-          <TxnID>${txnId || 'unknown'}</TxnID>
+          <TxnID>${String(txnId || 'unknown').replace(/[<>&'"]/g, c => ({'<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'}[c]))}</TxnID>
           <ResponseCode>400</ResponseCode>
           <ResponseMsg>Invalid request format</ResponseMsg>
         </Response>
@@ -246,7 +246,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!session) {
             return res.status(404).type('application/xml').send(`
         <Response>
-          <TxnID>${txnId}</TxnID>
+          <TxnID>${String(txnId).replace(/[<>&'"]/g, c => ({'<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'}[c]))}</TxnID>
           <ResponseCode>404</ResponseCode>
           <ResponseMsg>Session not found</ResponseMsg>
         </Response>
@@ -254,7 +254,18 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         }
 
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const verificationResult = verifySDJWT(credential, process.env.UIDAI_PUBLIC_KEY);
+
+        if (!verificationResult.valid) {
+            return res.status(401).type('application/xml').send(`
+        <Response>
+          <TxnID>${String(txnId).replace(/[<>&'"]/g, c => ({'<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'}[c]))}</TxnID>
+          <ResponseCode>401</ResponseCode>
+          <ResponseMsg>Invalid credential signature</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
@@ -295,7 +306,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
 
         res.status(200).type('application/xml').send(`
       <Response>
-        <TxnID>${txnId}</TxnID>
+        <TxnID>${String(txnId).replace(/[<>&'"]/g, c => ({'<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'}[c]))}</TxnID>
         <ResponseCode>200</ResponseCode>
         <ResponseMsg>Success</ResponseMsg>
       </Response>
