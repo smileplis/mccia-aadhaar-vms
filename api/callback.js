@@ -29,19 +29,26 @@ module.exports = async (req, res) => {
             return res.status(400).json({ error: 'No credential provided' });
         }
 
-        // Verify and extract data from SD-JWT
-        const verified = verifySDJWT(credential);
+        // 🛡️ SECURITY: Enforce explicit public key to prevent authentication bypass
+        // The verifySDJWT function defaults to null (permissive) if not provided
+        const publicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!publicKey) {
+            return res.status(500).json({ error: 'Server configuration error: Public key missing' });
+        }
 
-        if (!verified.valid) {
+        // Verify and extract data from SD-JWT
+        const verified = verifySDJWT(credential, publicKey);
+
+        if (!verified.valid || verified.signatureValid === false) {
             sessions[txn_id] = {
                 ...sessions[txn_id],
                 status: 'failed',
-                error: 'Invalid credential'
+                error: 'Invalid credential signature'
             };
-            return res.json({ status: 'error', message: 'Invalid credential' });
+            return res.status(401).json({ status: 'error', message: 'Invalid credential signature' });
         }
 
-        const visitorData = extractVisitorData(verified.disclosures);
+        const visitorData = extractVisitorData(verified.claims);
 
         // Update session with verified data
         const session = sessions[txn_id] || {};
