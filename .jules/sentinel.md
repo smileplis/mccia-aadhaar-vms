@@ -1,0 +1,4 @@
+## 2025-03-20 - DOM-Based XSS via User-Provided Image Data
+**Vulnerability:** Found a Cross-Site Scripting (XSS) vulnerability in `views/index.ejs` where unsanitized user input (`visitor.photo` retrieved from either Aadhaar claim or mock callback) was directly inserted into the DOM using `.innerHTML`.
+**Learning:** Even though the frontend polling gets its data via an API, fields that are displayed in UI components (such as an image src or inner text) can still be exploited if the attacker manages to inject a malicious string in `visitor.photo`. `data:image/jpeg;base64,` scheme string concatenation does not prevent XSS.
+**Prevention:** Use safer DOM APIs like `document.createElement()`, `element.src = ...` and `.textContent` instead of `.innerHTML` when handling and rendering user-provided data directly to the DOM to prevent code execution via malicious payloads.
