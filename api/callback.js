@@ -30,15 +30,22 @@ module.exports = async (req, res) => {
         }
 
         // Verify and extract data from SD-JWT
-        const verified = verifySDJWT(credential);
+        // SECURITY: Explicitly require and pass UIDAI_PUBLIC_KEY to enforce signature validation.
+        const publicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!publicKey) {
+            console.error('CRITICAL SECURITY ERROR: UIDAI_PUBLIC_KEY is not configured.');
+            return res.status(500).json({ error: 'Server configuration error' });
+        }
 
-        if (!verified.valid) {
+        const verified = verifySDJWT(credential, publicKey);
+
+        if (!verified.valid || !verified.signatureValid) {
             sessions[txn_id] = {
                 ...sessions[txn_id],
                 status: 'failed',
-                error: 'Invalid credential'
+                error: 'Invalid credential signature'
             };
-            return res.json({ status: 'error', message: 'Invalid credential' });
+            return res.json({ status: 'error', message: 'Invalid credential signature' });
         }
 
         const visitorData = extractVisitorData(verified.disclosures);
