@@ -23,8 +23,11 @@ const server = http.createServer(app);
 // Create Socket.io server
 const io = new Server(server, {
     cors: {
-        origin: '*',
-        methods: ['GET', 'POST']
+        // 🛡️ Sentinel: Secure CORS policy to prevent Cross-Site WebSocket Hijacking (CSWSH)
+        origin: process.env.CORS_ORIGINS ? process.env.CORS_ORIGINS.split(',') :
+               (process.env.NODE_ENV === 'production' ? false : ['http://localhost:3000', 'http://127.0.0.1:3000']),
+        methods: ['GET', 'POST'],
+        credentials: true
     }
 });
 
