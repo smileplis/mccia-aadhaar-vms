@@ -1,0 +1,4 @@
+## 2024-03-24 - [DOM-based XSS via Profile Photos]
+**Vulnerability:** The application used `.innerHTML` with a template literal to insert base64-encoded profile photos (`visitor.photo`) into the DOM. This allowed for DOM-based XSS if an attacker could manipulate the `visitor.photo` field (e.g., through the mock callback endpoint or by bypassing SD-JWT disclosure constraints).
+**Learning:** Even fields expected to contain purely binary/base64 data like images must be treated as untrusted input when dynamically updating the DOM. Using `.innerHTML` with such fields is unsafe because standard sanitizers and content-type expectations might be bypassed or incorrectly implemented.
+**Prevention:** Always use safe DOM manipulation methods like `document.createElement()`, setting properties like `.src`, and `.appendChild()` when rendering user-supplied data, regardless of its expected format (even for base64 image strings).
