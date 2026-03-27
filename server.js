@@ -23,7 +23,8 @@ const server = http.createServer(app);
 // Create Socket.io server
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        // 🛡️ Security: Restrict CORS origin to prevent cross-site WebSocket hijacking
+        origin: process.env.CORS_ORIGIN || (process.env.NODE_ENV === 'production' ? false : '*'),
         methods: ['GET', 'POST']
     }
 });
