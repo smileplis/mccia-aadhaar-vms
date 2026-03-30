@@ -179,6 +179,11 @@ function verifySDJWT(sdJwt, publicKey = null) {
         errors: []
     };
 
+    if (!publicKey) {
+        result.errors.push('CRITICAL: publicKey is required for SD-JWT verification to prevent signature bypass.');
+        return result;
+    }
+
     try {
         // Step 1: Parse SD-JWT
         const { jwt: jwtToken, disclosures } = parseSDJWT(sdJwt);
@@ -194,15 +199,10 @@ function verifySDJWT(sdJwt, publicKey = null) {
         result.jwtHeader = decoded.header;
 
         // Step 3: Verify signature (if public key provided)
-        if (publicKey) {
-            result.signatureValid = verifyJWTSignature(jwtToken, publicKey);
-            if (!result.signatureValid) {
-                result.errors.push('JWT signature verification failed');
-                return result;
-            }
-        } else {
-            // For development/testing, skip signature verification
-            result.signatureValid = null; // null indicates not verified
+        result.signatureValid = verifyJWTSignature(jwtToken, publicKey);
+        if (!result.signatureValid) {
+            result.errors.push('JWT signature verification failed');
+            return result;
         }
 
         // Step 4: Get _sd array from payload
