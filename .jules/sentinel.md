@@ -1,0 +1,4 @@
+## 2026-04-02 - [Critical SD-JWT Authentication Bypass]
+**Vulnerability:** SD-JWT signature verification could be completely bypassed, allowing anyone to forge Aadhaar verification credentials.
+**Learning:** Default function parameters (e.g., `publicKey = null` in `verifySDJWT`) combined with an unhandled lack of arguments in callers degraded security from strictly verified to entirely unverified, bypassing validation silently. Additionally, missing checks for the `valid` flag meant even unverified claims were consumed.
+**Prevention:** Remove default fallbacks for critical security parameters. Explicitly check for configuration gaps and enforce 'fail closed' designs (fail securely when required arguments like public keys are missing). Always check validation result flags before extracting claims.
