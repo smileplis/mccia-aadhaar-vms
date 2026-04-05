@@ -11,6 +11,19 @@ const router = express.Router();
 const { generateQRSession } = require('../utils/aadhaar-compression');
 const { verifySDJWT, extractVisitorData } = require('../utils/sd-jwt-verifier');
 
+/**
+ * Escapes XML special characters in a string to prevent XML injection
+ */
+function escapeXML(str) {
+    if (str == null) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+}
+
 // Load RSA private key
 const privateKeyPath = path.join(__dirname, '../keys/private.pem');
 let privateKey = null;
@@ -235,7 +248,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!txnId || !credential) {
             return res.status(400).type('application/xml').send(`
         <Response>
-          <TxnID>${txnId || 'unknown'}</TxnID>
+          <TxnID>${escapeXML(txnId) || 'unknown'}</TxnID>
           <ResponseCode>400</ResponseCode>
           <ResponseMsg>Invalid request format</ResponseMsg>
         </Response>
@@ -246,7 +259,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!session) {
             return res.status(404).type('application/xml').send(`
         <Response>
-          <TxnID>${txnId}</TxnID>
+          <TxnID>${escapeXML(txnId)}</TxnID>
           <ResponseCode>404</ResponseCode>
           <ResponseMsg>Session not found</ResponseMsg>
         </Response>
@@ -295,7 +308,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
 
         res.status(200).type('application/xml').send(`
       <Response>
-        <TxnID>${txnId}</TxnID>
+        <TxnID>${escapeXML(txnId)}</TxnID>
         <ResponseCode>200</ResponseCode>
         <ResponseMsg>Success</ResponseMsg>
       </Response>
