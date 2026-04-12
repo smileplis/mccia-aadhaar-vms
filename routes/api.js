@@ -255,7 +255,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         }
 
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const verificationResult = verifySDJWT(credential, process.env.UIDAI_PUBLIC_KEY);
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
