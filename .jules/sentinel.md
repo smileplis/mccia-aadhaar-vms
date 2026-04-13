@@ -1,0 +1,4 @@
+## 2024-05-18 - [Fix DOM-based XSS in index.ejs]
+**Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability was found in `views/index.ejs`. When rendering the success view, the application inserted the user-controlled `visitor.photo` data directly into the DOM using `.innerHTML`.
+**Learning:** The application allows bypassing Aadhaar verification in development (and previously mock environments), meaning `visitor.photo` is not guaranteed to be a sanitized base64 string from a trusted source. Any `.innerHTML` assignment of user data can lead to arbitrary code execution within the context of the user's browser.
+**Prevention:** Always use safe DOM manipulation methods like `document.createElement()`, `element.textContent`, or `element.appendChild()` when handling any data that can be influenced by user input, instead of setting `.innerHTML` directly.
