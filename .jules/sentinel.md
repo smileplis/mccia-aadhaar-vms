@@ -1,0 +1,4 @@
+## 2025-04-15 - [CSWSH] Cross-Site WebSocket Hijacking via Wildcard CORS
+**Vulnerability:** Socket.io server was configured with an overly permissive CORS policy (`origin: '*'`), allowing any origin to initiate a WebSocket connection. This could permit attackers to hijack WebSocket sessions and eavesdrop on or inject messages on behalf of a victim user (CSWSH).
+**Learning:** The application uses WebSockets for real-time visitor updates (e.g., `visit_verified` events). A wildcard CORS policy defeats the Same-Origin Policy for WebSockets, exposing sensitive data to unauthorized domains. Default configurations often use wildcards for ease of development but introduce high risk in production.
+**Prevention:** Socket.io CORS origin should always be strictly defined. Use environment variables (e.g., `process.env.CORS_ORIGIN || false`) to whitelist only authorized domains, ensuring cross-origin requests are blocked by default.
