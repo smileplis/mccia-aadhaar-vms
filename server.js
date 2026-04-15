@@ -21,9 +21,11 @@ const app = express();
 const server = http.createServer(app);
 
 // Create Socket.io server
+// 🛡️ Sentinel: Mitigate Cross-Site WebSocket Hijacking (CSWSH)
+// Replacing overly permissive wildcard origin with strict environment configuration
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        origin: process.env.CORS_ORIGIN || false,
         methods: ['GET', 'POST']
     }
 });
