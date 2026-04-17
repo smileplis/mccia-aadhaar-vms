@@ -21,9 +21,10 @@ const app = express();
 const server = http.createServer(app);
 
 // Create Socket.io server
+// SECURITY: Restrict CORS origin in production to prevent Cross-Site WebSocket Hijacking
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        origin: process.env.CORS_ORIGIN || (process.env.NODE_ENV === 'production' ? false : '*'),
         methods: ['GET', 'POST']
     }
 });
