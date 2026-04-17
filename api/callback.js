@@ -29,8 +29,12 @@ module.exports = async (req, res) => {
             return res.status(400).json({ error: 'No credential provided' });
         }
 
-        // Verify and extract data from SD-JWT
-        const verified = verifySDJWT(credential);
+        if (!process.env.UIDAI_PUBLIC_KEY) {
+            return res.status(500).json({ status: 'error', message: 'Server configuration error' });
+        }
+
+        // Verify and extract data from SD-JWT strictly checking signature
+        const verified = verifySDJWT(credential, process.env.UIDAI_PUBLIC_KEY);
 
         if (!verified.valid) {
             sessions[txn_id] = {

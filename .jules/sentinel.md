@@ -1,0 +1,4 @@
+## 2025-03-01 - [CRITICAL] SD-JWT Signature Verification Bypass
+**Vulnerability:** The application was accepting Aadhaar SD-JWTs without verifying their cryptographic signature, allowing trivial forgery of credentials by setting the `publicKey` parameter to `null` or omitting it.
+**Learning:** Defaulting security parameters (like public keys) to `null` to "bypass for testing" in verification utilities creates a severe risk where production endpoints accidentally skip signature validation.
+**Prevention:** Cryptographic verification functions must fail closed by default if key material is missing. In this case, `process.env.UIDAI_PUBLIC_KEY` must be strictly required and explicitly passed to `verifySDJWT`, and endpoints must explicitly check for the key's presence before processing credentials.
