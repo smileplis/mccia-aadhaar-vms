@@ -30,15 +30,21 @@ module.exports = async (req, res) => {
         }
 
         // Verify and extract data from SD-JWT
-        const verified = verifySDJWT(credential);
+        if (!process.env.UIDAI_PUBLIC_KEY) {
+            console.error('CRITICAL: UIDAI_PUBLIC_KEY is not configured. Rejecting verification.');
+            return res.status(500).json({ error: 'Server configuration error' });
+        }
 
-        if (!verified.valid) {
+        const verified = verifySDJWT(credential, process.env.UIDAI_PUBLIC_KEY);
+
+        if (!verified.valid || !verified.signatureValid) {
+            console.error('SD-JWT verification failed:', verified.errors);
             sessions[txn_id] = {
                 ...sessions[txn_id],
                 status: 'failed',
                 error: 'Invalid credential'
             };
-            return res.json({ status: 'error', message: 'Invalid credential' });
+            return res.status(401).json({ status: 'error', message: 'Invalid credential' });
         }
 
         const visitorData = extractVisitorData(verified.disclosures);
