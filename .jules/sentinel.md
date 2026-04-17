@@ -1,0 +1,4 @@
+## 2024-05-24 - [CRITICAL] Authentication Bypass via Permissive SD-JWT Verification
+**Vulnerability:** The application's SD-JWT verification function (`verifySDJWT`) defaults to a permissive state (bypassing signature validation completely) when the `publicKey` parameter is omitted or explicitly passed as `null`. The endpoints in `routes/api.js` and `api/callback.js` were passing `null` for the public key.
+**Learning:** Security-critical functions should never fail open or default to a permissive state. In this case, passing `null` as the public key meant anyone could forge a credential, entirely bypassing Aadhaar authentication.
+**Prevention:** Always enforce strict validation by default. Explicitly require and validate the necessary cryptographic keys (like `process.env.UIDAI_PUBLIC_KEY`). If the key is missing, the verification must fail securely.
