@@ -1,0 +1,4 @@
+## 2024-05-18 - [CSWSH in Socket.io Configuration]
+**Vulnerability:** A Cross-Site WebSocket Hijacking (CSWSH) vulnerability existed due to an overly permissive wildcard CORS origin (`origin: '*'`) configuration in `server.js` for Socket.io.
+**Learning:** Socket.io defaults to rejecting cross-origin requests if CORS is not configured, but using `origin: '*'` bypasses this protection, allowing malicious domains to hijack websocket connections and intercept sensitive real-time events.
+**Prevention:** Always restrict Socket.io CORS origin to specific, trusted domains using environment variables (e.g., `process.env.CORS_ORIGIN`) or set it to `false` when cross-origin communication is not needed.
