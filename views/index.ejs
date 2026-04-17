@@ -560,7 +560,11 @@
         elements.txnId.textContent = data.txnId.substring(0, 8) + '...';
 
         const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(data.qrData)}&margin=10`;
-        elements.qrCode.innerHTML = `<img src="${qrUrl}" alt="Scan with Aadhaar App" />`;
+        const img = document.createElement('img');
+        img.src = qrUrl;
+        img.alt = "Scan with Aadhaar App";
+        elements.qrCode.innerHTML = '';
+        elements.qrCode.appendChild(img);
 
         startCountdown();
         clearTimeout(state.qrRefreshTimer);
@@ -775,7 +779,11 @@
       }
 
       if (visitor.photo) {
-        elements.visitorPhoto.innerHTML = `<img src="data:image/jpeg;base64,${visitor.photo}" alt="Photo" />`;
+        const img = document.createElement('img');
+        img.src = `data:image/jpeg;base64,${visitor.photo}`;
+        img.alt = "Photo";
+        elements.visitorPhoto.innerHTML = '';
+        elements.visitorPhoto.appendChild(img);
       }
 
       if (visitor.mobile) {
