@@ -1,0 +1,4 @@
+## 2024-04-18 - Fix SD-JWT Signature Bypass
+**Vulnerability:** SD-JWT signature verification could be completely bypassed in `utils/sd-jwt-verifier.js` because `verifySDJWT` defaulted `publicKey` to `null` and explicitly skipped signature validation when missing. The application's main endpoints (`routes/api.js` and `api/callback.js`) were calling it without providing the required public key.
+**Learning:** Development environments often leave bypasses for cryptographic validation (like setting keys to `null` to pass) that accidentally get promoted to production endpoints. The verifier was perfectly capable of verifying the JWT but wasn't being asked to.
+**Prevention:** Cryptographic verifier utilities should always fail-safe by explicitly requiring the necessary keys in their signature and throwing/returning errors if they are omitted. Never default verification keys to `null` to bypass checks.
