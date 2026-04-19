@@ -775,7 +775,12 @@
       }
 
       if (visitor.photo) {
-        elements.visitorPhoto.innerHTML = `<img src="data:image/jpeg;base64,${visitor.photo}" alt="Photo" />`;
+        // SECURITY: Safe DOM manipulation prevents XSS
+        const imgElement = document.createElement('img');
+        imgElement.src = `data:image/jpeg;base64,${visitor.photo}`;
+        imgElement.alt = 'Photo';
+        elements.visitorPhoto.innerHTML = '';
+        elements.visitorPhoto.appendChild(imgElement);
       }
 
       if (visitor.mobile) {
