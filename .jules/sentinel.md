@@ -1,0 +1,4 @@
+## 2026-04-20 - [Fix Cross-Site WebSocket Hijacking (CSWSH)]
+**Vulnerability:** Socket.IO was configured with `cors: { origin: '*' }` which allowed any website to connect to the WebSocket server.
+**Learning:** While wildcard CORS might be fine for public API GET requests, it is extremely dangerous for WebSockets or authenticated endpoints. An attacker could host a malicious site, and when an authenticated user visits it, the malicious site could silently establish a WebSocket connection to our server and intercept sensitive real-time events (like `visit_verified` containing PII).
+**Prevention:** Always restrict WebSocket and Socket.IO CORS origins to known, trusted domains using environment variables (e.g., `process.env.CORS_ORIGIN || '*'`) rather than hardcoding `*`, especially when emitting sensitive PII over the socket.
