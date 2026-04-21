@@ -29,8 +29,14 @@ module.exports = async (req, res) => {
             return res.status(400).json({ error: 'No credential provided' });
         }
 
+        const publicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!publicKey) {
+            console.error('Server configuration error: Public key missing');
+            return res.status(500).json({ error: 'Server configuration error: Public key missing' });
+        }
+
         // Verify and extract data from SD-JWT
-        const verified = verifySDJWT(credential);
+        const verified = verifySDJWT(credential, publicKey);
 
         if (!verified.valid) {
             sessions[txn_id] = {
