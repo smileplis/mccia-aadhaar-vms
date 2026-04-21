@@ -255,7 +255,33 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         }
 
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        // SECURITY: Explicitly require and pass UIDAI_PUBLIC_KEY to enforce signature validation.
+        // Failing to pass a valid public key results in a critical bypass of the authentication check.
+        const publicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!publicKey) {
+            console.error('CRITICAL SECURITY ERROR: UIDAI_PUBLIC_KEY is not configured. Rejecting verification.');
+            return res.status(500).type('application/xml').send(`
+        <Response>
+          <TxnID>${txnId}</TxnID>
+          <ResponseCode>500</ResponseCode>
+          <ResponseMsg>Server configuration error</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
+        const verificationResult = verifySDJWT(credential, publicKey);
+
+        if (!verificationResult.valid || !verificationResult.signatureValid) {
+            console.warn(`Invalid credential or signature for txnId: ${txnId}`);
+            return res.status(401).type('application/xml').send(`
+        <Response>
+          <TxnID>${txnId}</TxnID>
+          <ResponseCode>401</ResponseCode>
+          <ResponseMsg>Invalid credential signature</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
