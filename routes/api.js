@@ -140,6 +140,19 @@ router.post('/start-checkin', express.json(), (req, res) => {
 });
 
 /**
+ * GET /api/session-status
+ * Poll session status for Vercel harmony
+ */
+router.get('/session-status', (req, res) => {
+    const { txnId } = req.query;
+    const session = sessions.get(txnId);
+    if (!session) {
+        return res.json({ status: 'pending' });
+    }
+    return res.json({ status: session.status, visitorData: session.verifiedData });
+});
+
+/**
  * GET /api/generate-qr
  * Generate a new QR code session (backward compatible)
  */
