@@ -1,0 +1,4 @@
+## 2025-02-14 - [DOM-Based XSS in Template Literal]
+**Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability was found in `views/index.ejs`. Unsanitized user-controlled data (`visitor.photo` from the `/api/mock-callback` endpoint) was directly interpolated into an HTML string using template literals and then assigned to `.innerHTML`.
+**Learning:** Even though Aadhaar credentials might inherently be safe (base64 encoded images), development or mock endpoints can introduce vulnerabilities by allowing arbitrary input. When using `.innerHTML` with template literals, breaking out of HTML attributes (like `src`) or directly injecting HTML elements is trivial.
+**Prevention:** Always use safe DOM manipulation methods like `document.createElement()`, `element.textContent`, or `element.setAttribute()` when dealing with user-controlled data, regardless of the expected data type. Never interpolate user data directly into HTML strings assigned to `.innerHTML`.
