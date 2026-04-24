@@ -775,7 +775,12 @@
       }
 
       if (visitor.photo) {
-        elements.visitorPhoto.innerHTML = `<img src="data:image/jpeg;base64,${visitor.photo}" alt="Photo" />`;
+        // Security Context: Prevent DOM-based XSS by using safe DOM manipulation instead of .innerHTML
+        const img = document.createElement('img');
+        img.src = `data:image/jpeg;base64,${visitor.photo}`;
+        img.alt = 'Photo';
+        elements.visitorPhoto.innerHTML = ''; // Clear previous content
+        elements.visitorPhoto.appendChild(img);
       }
 
       if (visitor.mobile) {
