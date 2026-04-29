@@ -1,0 +1,4 @@
+## 2024-04-29 - [Fix Authentication Bypass in Mock Callback Endpoint]
+**Vulnerability:** The `/api/mock-callback` endpoint lacked an environment check, making it accessible in production. This allowed any user to completely bypass the Aadhaar identity verification flow by sending custom visitor data to this endpoint.
+**Learning:** Development and simulation endpoints that allow bypassing core security or verification flows are extremely dangerous if deployed to production without strict gating. Always ensure such endpoints are restricted by environment variables (e.g., `NODE_ENV === 'development'`).
+**Prevention:** Implement strict environment gating (`if (process.env.NODE_ENV !== 'development') return 403;`) on any route that simulates authentication, verification, or administrative actions.
