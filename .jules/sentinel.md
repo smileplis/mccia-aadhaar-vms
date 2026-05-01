@@ -1,0 +1,4 @@
+## 2025-02-15 - [Fix Authentication Bypass in `/api/mock-callback`]
+**Vulnerability:** The development endpoint `/api/mock-callback` which simulates an Aadhaar successful verification callback was accessible without any environment restriction. This allowed attackers to hit the endpoint in production and bypass the real credential verification process to mark any visitor as verified.
+**Learning:** This vulnerability existed because development endpoints were exposed by default in all environments, providing an easy backdoor to bypass core application security and authorization logic.
+**Prevention:** Always restrict mock, simulation, and development endpoints using environment checks like `if (process.env.NODE_ENV !== 'development') { ... }` or completely disable/remove them in production builds.
