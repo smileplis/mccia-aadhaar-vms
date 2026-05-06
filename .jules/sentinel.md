@@ -1,0 +1,4 @@
+## 2025-02-18 - [CRITICAL] Fix Authentication Bypass via Mock Development Endpoint
+**Vulnerability:** The `/api/mock-callback` endpoint in `routes/api.js` was accessible in all environments. This endpoint is designed to simulate an Aadhaar authentication callback without real verification.
+**Learning:** Development endpoints that bypass authentication or perform sensitive actions must be explicitly disabled in production. Otherwise, they serve as backdoors for authentication bypass. The Vercel platform does not inherently disable these endpoints unless explicit routing logic is in place.
+**Prevention:** Always wrap development endpoints or mock endpoints in environment checks (e.g., `process.env.NODE_ENV !== 'development'`) to ensure they return a 403 Forbidden in non-development environments.
