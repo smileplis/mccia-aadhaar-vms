@@ -254,8 +254,21 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
       `.trim());
         }
 
+        // [SECURITY CONTEXT]
+        // Fetch UIDAI public key for signature verification to prevent authentication bypass
+        const uidaiPublicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!uidaiPublicKey) {
+            console.error('CRITICAL: UIDAI_PUBLIC_KEY is missing from environment variables');
+            return res.status(500).send('Server configuration error');
+        }
+
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const verificationResult = verifySDJWT(credential, uidaiPublicKey);
+
+        if (!verificationResult.valid) {
+            return res.status(401).send('Invalid credential signature or disclosure mismatch');
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
