@@ -1,0 +1,4 @@
+## 2025-05-11 - [Authentication Bypass in Mock Endpoint]
+**Vulnerability:** The `/api/mock-callback` endpoint allowed unauthenticated users to simulate a successful Aadhaar verification by providing a `txnId` and mock visitor data. This bypasses the entire cryptographic verification flow in production.
+**Learning:** Mock/development endpoints are often left exposed in production if not explicitly guarded. The presence of a `mock` endpoint in a production routing file is a critical risk.
+**Prevention:** Always wrap mock or debug endpoints with strict environment checks (e.g., `process.env.NODE_ENV !== 'development'`) or isolate them in entirely separate routing files that are not imported in production builds.
