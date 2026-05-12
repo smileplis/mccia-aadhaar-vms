@@ -1,0 +1,4 @@
+## 2024-05-24 - [CRITICAL] Fix Authentication Bypass in SD-JWT Verification
+**Vulnerability:** The SD-JWT verifier allowed skipping signature validation when the `verifySDJWT` function was called with a `null` public key or without one. The `/api/callback` and `routes/api.js` endpoints were passing `null` / omitting it entirely, leading to a critical authentication bypass.
+**Learning:** Default arguments and bypass mechanisms within security-critical utilities (like signature verification) can easily be misconfigured or forgotten by consumers of the utility, resulting in severe security holes.
+**Prevention:** Remove bypass capabilities from security-critical utility functions altogether and force callers to strictly supply required security parameters (e.g. `publicKey`). Validate those inputs immediately.
