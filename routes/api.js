@@ -22,6 +22,25 @@ try {
     console.error('Warning: Could not load private key:', error.message);
 }
 
+// Load UIDAI Public Key for verification
+let uidaiPublicKey = process.env.UIDAI_PUBLIC_KEY;
+
+if (!uidaiPublicKey) {
+    // Try loading from file
+    const uidaiKeyPath = path.join(__dirname, '../keys/uidai_public.pem');
+    try {
+        if (fs.existsSync(uidaiKeyPath)) {
+            uidaiPublicKey = fs.readFileSync(uidaiKeyPath, 'utf8');
+        }
+    } catch (error) {
+        console.error('Warning: Could not load UIDAI public key from file:', error.message);
+    }
+}
+
+if (!uidaiPublicKey) {
+    console.warn('\n⚠️  SECURITY WARNING: UIDAI_PUBLIC_KEY is not set. SD-JWT signature verification will be SKIPPED! ⚠️\n');
+}
+
 // Load configuration data
 const configPath = path.join(__dirname, '../data/config.json');
 let config = { branches: [], employees: [], purposes: [] };
@@ -255,7 +274,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         }
 
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const verificationResult = verifySDJWT(credential, uidaiPublicKey);
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session

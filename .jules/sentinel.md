@@ -1,0 +1,4 @@
+## 2024-05-22 - [SD-JWT Verification Bypass]
+**Vulnerability:** The SD-JWT verification function in `routes/api.js` was being called with `null` as the public key, causing it to skip signature verification entirely. This allowed any forged credential to be accepted as valid.
+**Learning:** Utilities that support "dev mode" (like skipping verification) must be used with extreme caution. The default behavior of the *application* should be secure, even if the *utility* allows insecurity for testing. Hardcoding `null` for security parameters is a critical anti-pattern.
+**Prevention:** Always load cryptographic keys from environment variables or secure storage. Implement checks to ensure keys are present before performing sensitive operations. If a key is missing, the application should ideally fail or log a critical warning, rather than silently degrading security.
