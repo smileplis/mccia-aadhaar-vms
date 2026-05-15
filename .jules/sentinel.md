@@ -1,0 +1,4 @@
+## 2025-02-20 - [DOM-based XSS in User Photo Handling]
+**Vulnerability:** A DOM-based XSS vulnerability existed in `views/index.ejs` where user-controlled photo data (e.g., from mock check-in endpoints or manipulated Aadhaar responses) was unsafely injected into the DOM using `.innerHTML` to render an `<img>` tag.
+**Learning:** Mock or development endpoints, like `/mock-callback`, can bypass strict backend validation meant for production APIs. If the frontend assumes that only safe, validated data is rendered—using `.innerHTML` for "trusted" attributes—it creates an XSS vector when these endpoints are abused or if an attacker manipulates the data structure.
+**Prevention:** Always use safe DOM manipulation methods (e.g., `document.createElement()` and explicit property assignment) when rendering dynamic, user-controllable data on the client side, regardless of whether the source API is for development or production.
