@@ -23,7 +23,7 @@ const server = http.createServer(app);
 // Create Socket.io server
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        origin: process.env.CORS_ORIGIN || false,
         methods: ['GET', 'POST']
     }
 });
