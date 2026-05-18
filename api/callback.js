@@ -30,7 +30,7 @@ module.exports = async (req, res) => {
         }
 
         // Verify and extract data from SD-JWT
-        const verified = verifySDJWT(credential);
+        const verified = verifySDJWT(credential, process.env.UIDAI_PUBLIC_KEY);
 
         if (!verified.valid) {
             sessions[txn_id] = {
