@@ -254,8 +254,32 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
       `.trim());
         }
 
-        // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const publicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!publicKey) {
+            console.error('CRITICAL: UIDAI_PUBLIC_KEY is not configured. Cannot verify signature.');
+            return res.status(500).type('application/xml').send(`
+        <Response>
+          <TxnID>${sanitizeXML(txnId)}</TxnID>
+          <ResponseCode>500</ResponseCode>
+          <ResponseMsg>Server misconfiguration: Missing UIDAI_PUBLIC_KEY</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
+        // Verify SD-JWT (Enforce signature verification)
+        const verificationResult = verifySDJWT(credential, publicKey);
+
+        if (!verificationResult.valid || !verificationResult.signatureValid) {
+            console.error('Signature or disclosure verification failed');
+            return res.status(401).type('application/xml').send(`
+        <Response>
+          <TxnID>${sanitizeXML(txnId)}</TxnID>
+          <ResponseCode>401</ResponseCode>
+          <ResponseMsg>Invalid credential signature or contents</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
