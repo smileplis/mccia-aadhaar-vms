@@ -1,0 +1,4 @@
+## 2024-05-18 - [CRITICAL] Authentication Bypass in SD-JWT Verification
+**Vulnerability:** The SD-JWT signature verification defaults to skipping validation when no public key is provided. The `verifySDJWT` function allows `publicKey = null` and sets `signatureValid = null` instead of rejecting the credential.
+**Learning:** Security verification functions must fail closed by default. Relying on an optional public key parameter for signature verification allows trivial authentication bypass, especially when route handlers (like `routes/api.js` and `api/callback.js`) fail to enforce signature validation results before trusting the credential claims.
+**Prevention:** 1) Require the public key to be passed explicitly, or use an environment variable. 2) If signature verification is skipped, the result should not be considered `valid = true` unless explicitly requested and documented. 3) Enforce signature validation at the route handler level.
