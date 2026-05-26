@@ -775,7 +775,11 @@
       }
 
       if (visitor.photo) {
-        elements.visitorPhoto.innerHTML = `<img src="data:image/jpeg;base64,${visitor.photo}" alt="Photo" />`;
+        elements.visitorPhoto.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = `data:image/jpeg;base64,${visitor.photo}`;
+        img.alt = "Photo";
+        elements.visitorPhoto.appendChild(img);
       }
 
       if (visitor.mobile) {
