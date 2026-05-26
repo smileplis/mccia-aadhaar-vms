@@ -255,7 +255,25 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         }
 
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const uidaiPublicKey = process.env.UIDAI_PUBLIC_KEY;
+        const verificationResult = verifySDJWT(credential, uidaiPublicKey);
+
+        // Security context: verifySDJWT skips signature validation if public key is not provided.
+        // We must enforce signatureValid === true to prevent authentication bypass.
+        if (!verificationResult.valid || verificationResult.signatureValid !== true) {
+            session.status = 'failed';
+            session.error = 'Invalid credential or signature';
+            return res.status(401).type('application/xml').send(`
+              <?xml version="1.0" encoding="UTF-8"?>
+              <Response>
+                <TxnID>${sanitizeXML(txnId)}</TxnID>
+                <Status>2</Status>
+                <ResponseCode>401</ResponseCode>
+                <ResponseMsg>Invalid credential or signature</ResponseMsg>
+              </Response>
+            `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
