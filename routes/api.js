@@ -319,6 +319,11 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
  * Development endpoint to simulate Aadhaar app callback
  */
 router.post('/mock-callback', express.json(), async (req, res) => {
+    // 🛡️ Sentinel: Prevent mock-callback exposure in production environments
+    if (process.env.NODE_ENV !== 'development') {
+        return res.status(403).json({ error: 'Forbidden: Mock verification is only available in development mode' });
+    }
+
     const { txnId, name, mobile, photo } = req.body;
 
     if (!txnId) {
