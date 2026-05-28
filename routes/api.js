@@ -255,7 +255,19 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         }
 
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const publicKey = process.env.UIDAI_PUBLIC_KEY || null;
+        const verificationResult = verifySDJWT(credential, publicKey);
+
+        if (!verificationResult.valid || verificationResult.signatureValid !== true) {
+            return res.status(401).type('application/xml').send(`
+        <Response>
+          <TxnID>${sanitizeXML(txnId)}</TxnID>
+          <ResponseCode>401</ResponseCode>
+          <ResponseMsg>Invalid signature or credential</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
@@ -319,6 +331,10 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
  * Development endpoint to simulate Aadhaar app callback
  */
 router.post('/mock-callback', express.json(), async (req, res) => {
+    if (process.env.NODE_ENV !== 'development') {
+        return res.status(403).json({ error: 'Forbidden in non-development environments' });
+    }
+
     const { txnId, name, mobile, photo } = req.body;
 
     if (!txnId) {
