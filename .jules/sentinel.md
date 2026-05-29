@@ -1,0 +1,5 @@
+
+## 2026-05-29 - [DOM-based XSS in Image Rendering]
+**Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability was found in the frontend (`views/index.ejs`) where user-controlled image data (`visitor.photo`) was assigned directly using `.innerHTML = \`<img src="data:image/jpeg;base64,${visitor.photo}" alt="Photo" />\``. This allows attackers to bypass validation and inject arbitrary HTML attributes by terminating the quote and appending event handlers like `" onload="alert(1)"`.
+**Learning:** Even seemingly harmless fields like base64 images can be used as injection vectors if the application renders them unsafely using `.innerHTML` with template literals, especially when handling data from a mock callback endpoint that skips verification.
+**Prevention:** Always use safe DOM manipulation techniques like `document.createElement()` and `element.textContent`, `element.src`, or `element.replaceChildren()` instead of `.innerHTML` when handling any dynamically generated values, regardless of the expected data type.
