@@ -23,7 +23,10 @@ const server = http.createServer(app);
 // Create Socket.io server
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        // SECURITY: Prevent Cross-Site WebSocket Hijacking (CSWSH) in production
+        origin: process.env.NODE_ENV === 'production'
+            ? (process.env.DOMAIN ? `https://${process.env.DOMAIN}` : false)
+            : '*',
         methods: ['GET', 'POST']
     }
 });
