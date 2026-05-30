@@ -1,0 +1,4 @@
+## 2025-05-30 - [CSWSH] Overly Permissive CORS Configuration for WebSocket
+**Vulnerability:** The application was using an insecure CORS configuration (`origin: '*'`) for the Socket.io WebSocket connection, which could allow a malicious site to connect to the websocket and access the stream of PII-containing `visit_verified` events.
+**Learning:** Even though Express might be secure, WebSocket (Socket.io) endpoints need their own explicit CORS origin validation. The application should not use a wildcard `*` for the origin unless it is explicitly intended to be a public API, and especially not when the connection might receive sensitive data (Cross-Site WebSocket Hijacking - CSWSH).
+**Prevention:** In production environments (`NODE_ENV === 'production'`), dynamically configure the allowed `origin` for WebSockets based on the specific domain the application is served on (e.g., using `process.env.DOMAIN`).
