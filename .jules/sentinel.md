@@ -1,0 +1,4 @@
+## 2025-06-01 - [DOM-based XSS in Image Rendering]
+**Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability was found in `views/index.ejs` where user-controlled `visitor.photo` data (Base64 encoded string) was unsafely injected into the DOM using `.innerHTML`.
+**Learning:** The frontend development endpoint `/mock-callback` allowed direct injection of the `photo` payload. When simulating callbacks without proper validation, injecting a payload like `"><script>alert(1)</script>` into the `photo` field would execute script when `.innerHTML` parsed the template string `<img src="data:image/jpeg;base64,${visitor.photo}" alt="Photo" />`.
+**Prevention:** Always use safe DOM manipulation methods like `document.createElement('img')` and `.appendChild()` when rendering dynamic or user-controlled content, even if it's ostensibly just an image payload.
