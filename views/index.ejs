@@ -775,7 +775,11 @@
       }
 
       if (visitor.photo) {
-        elements.visitorPhoto.innerHTML = `<img src="data:image/jpeg;base64,${visitor.photo}" alt="Photo" />`;
+        const img = document.createElement('img');
+        // Prevent DOM-based XSS by using safe properties
+        img.src = `data:image/jpeg;base64,${visitor.photo}`;
+        img.alt = 'Photo';
+        elements.visitorPhoto.replaceChildren(img);
       }
 
       if (visitor.mobile) {
