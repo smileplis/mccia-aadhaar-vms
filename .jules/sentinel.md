@@ -1,0 +1,4 @@
+## 2024-06-03 - [CRITICAL] DOM-based XSS in Visitor Photo Rendering
+**Vulnerability:** User-controlled data (`visitor.photo`) was being directly assigned to `elements.visitorPhoto.innerHTML` in `views/index.ejs` during check-in success rendering.
+**Learning:** Using template literals with `.innerHTML` for user-supplied data (even image data like base64 strings) is a classic DOM-based XSS vulnerability. If a malicious user crafts an Aadhaar payload or uses the `/mock-callback` to inject a payload like `"><script>alert(1)</script>`, it executes arbitrary JavaScript in the context of the kiosk application.
+**Prevention:** Always use safe DOM manipulation methods such as `document.createElement()` and assign user input to safe properties like `.src`, `.textContent`, or `.innerText` instead of `.innerHTML`.
