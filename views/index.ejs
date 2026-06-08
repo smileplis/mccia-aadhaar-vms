@@ -775,7 +775,12 @@
       }
 
       if (visitor.photo) {
-        elements.visitorPhoto.innerHTML = `<img src="data:image/jpeg;base64,${visitor.photo}" alt="Photo" />`;
+        const img = document.createElement('img');
+        // Setting src via property assignment is safe from DOM XSS
+        img.src = `data:image/jpeg;base64,${visitor.photo}`;
+        img.alt = 'Photo';
+        elements.visitorPhoto.innerHTML = '';
+        elements.visitorPhoto.appendChild(img);
       }
 
       if (visitor.mobile) {
