@@ -1,0 +1,4 @@
+## 2025-02-15 - Prevent Cross-Site WebSocket Hijacking (CSWSH)
+**Vulnerability:** The Socket.io server in `server.js` was configured with a permissive CORS origin (`*`), allowing any origin to connect to the WebSocket and potentially hijack the connection to listen to sensitive events.
+**Learning:** WebSocket configurations need explicit origin restrictions just like standard HTTP endpoints to prevent cross-site attacks, especially when broadcasting sensitive data like `visit_verified`.
+**Prevention:** Always restrict WebSocket CORS origins dynamically using environment variables (`CORS_ORIGIN`, `DOMAIN`) in production, only falling back to a permissive configuration or localhost in development environments.

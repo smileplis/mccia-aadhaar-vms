@@ -21,9 +21,15 @@ const app = express();
 const server = http.createServer(app);
 
 // Create Socket.io server
+// 🛡️ Sentinel: Prevent Cross-Site WebSocket Hijacking (CSWSH) by restricting CORS
+const allowedOrigins = [
+    process.env.CORS_ORIGIN,
+    process.env.DOMAIN ? `https://${process.env.DOMAIN}` : null
+].filter(Boolean);
+
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        origin: process.env.NODE_ENV === 'production' ? allowedOrigins : '*',
         methods: ['GET', 'POST']
     }
 });
