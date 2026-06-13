@@ -1,0 +1,4 @@
+## 2024-06-13 - [Fix DOM XSS in visitor photo rendering]
+**Vulnerability:** DOM-based Cross-Site Scripting (XSS) in `views/index.ejs` where user-controlled `visitor.photo` data from the mock-callback endpoint was unsafely injected into the DOM using `.innerHTML`.
+**Learning:** The mock callback functionality allowed bypassing Aadhaar verification and directly injecting visitor data (including photos). Because the frontend used `.innerHTML` to display the photo, an attacker could supply a malicious string (e.g., `<img src=x onerror=alert(1)>`) instead of a valid base64 image, leading to XSS execution when the success screen was rendered.
+**Prevention:** Always use safe DOM manipulation methods like `document.createElement()` and assign user data to specific attributes (e.g., `img.src`) rather than using `.innerHTML` when handling any user-provided content, especially when it can be injected directly via mock endpoints.
