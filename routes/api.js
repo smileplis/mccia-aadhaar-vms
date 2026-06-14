@@ -319,6 +319,11 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
  * Development endpoint to simulate Aadhaar app callback
  */
 router.post('/mock-callback', express.json(), async (req, res) => {
+    // 🛡️ SECURITY: Prevent authorization bypass in non-development environments
+    if (process.env.NODE_ENV !== 'development') {
+        return res.status(403).json({ error: 'Endpoint only available in development environment' });
+    }
+
     const { txnId, name, mobile, photo } = req.body;
 
     if (!txnId) {
