@@ -236,7 +236,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!txnId || !credential) {
             return res.status(400).type('application/xml').send(`
         <Response>
-          <TxnID>${sanitizeXML(txnId || 'unknown')}</TxnID>
+          <TxnID>${sanitizeXML(String(txnId || 'unknown'))}</TxnID>
           <ResponseCode>400</ResponseCode>
           <ResponseMsg>Invalid request format</ResponseMsg>
         </Response>
@@ -247,7 +247,7 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         if (!session) {
             return res.status(404).type('application/xml').send(`
         <Response>
-          <TxnID>${sanitizeXML(txnId)}</TxnID>
+          <TxnID>${sanitizeXML(String(txnId))}</TxnID>
           <ResponseCode>404</ResponseCode>
           <ResponseMsg>Session not found</ResponseMsg>
         </Response>
@@ -255,7 +255,33 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         }
 
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const uidaiPublicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!uidaiPublicKey) {
+            console.error('Server configuration error: UIDAI_PUBLIC_KEY not set');
+            return res.status(500).type('application/xml').send(`
+        <Response>
+          <TxnID>${sanitizeXML(String(txnId))}</TxnID>
+          <ResponseCode>500</ResponseCode>
+          <ResponseMsg>Server configuration error</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
+        const verificationResult = verifySDJWT(credential, uidaiPublicKey);
+
+        // Ensure signature is explicitly valid (not null/skipped)
+        if (!verificationResult.valid || verificationResult.signatureValid !== true) {
+            console.error('SD-JWT verification failed for txn:', txnId);
+            session.status = 'failed';
+            return res.status(401).type('application/xml').send(`
+        <Response>
+          <TxnID>${sanitizeXML(String(txnId))}</TxnID>
+          <ResponseCode>401</ResponseCode>
+          <ResponseMsg>Invalid credential signature</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
