@@ -1,0 +1,4 @@
+## 2025-02-28 - [CRITICAL] SD-JWT Authentication Bypass via Missing Signature Validation
+**Vulnerability:** The application accepted and processed Aadhaar SD-JWT verifiable credentials without validating their cryptographic signatures, effectively trusting forged or altered credentials.
+**Learning:** `utils/sd-jwt-verifier.js` was designed to skip signature verification if `publicKey` is null, defaulting `signatureValid` to `null`. This fallback behavior for development/testing was accidentally left active in production endpoints (`routes/api.js` and `api/callback.js`), demonstrating the risk of permissive defaults in security utilities.
+**Prevention:** Security utilities verifying cryptographic signatures must fail closed by default. Endpoints using these utilities must explicitly inject required keys (like `process.env.UIDAI_PUBLIC_KEY`) and explicitly assert that the result is strongly valid (e.g., `result.signatureValid === true`) rather than just truthy.
