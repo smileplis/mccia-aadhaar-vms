@@ -21,9 +21,12 @@ const app = express();
 const server = http.createServer(app);
 
 // Create Socket.io server
+// Security: Prevent Cross-Site WebSocket Hijacking (CSWSH) by dynamically restricting CORS origin
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        origin: process.env.NODE_ENV === 'production' && process.env.DOMAIN
+            ? `https://${process.env.DOMAIN}`
+            : '*',
         methods: ['GET', 'POST']
     }
 });
