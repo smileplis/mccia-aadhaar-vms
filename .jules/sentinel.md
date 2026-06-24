@@ -1,0 +1,4 @@
+## 2024-05-18 - [Fix Authentication Bypass in SD-JWT Verification]
+**Vulnerability:** Authentication bypass in `verifySDJWT` function where accepting `null` for public key allowed forged credentials to be considered valid, bypassing signature verification entirely.
+**Learning:** Default parameter values (like allowing a null public key in validation utility functions) can inadvertently be leveraged in production environments to bypass critical security checks, especially if calling functions do not explicitly enforce strict validation.
+**Prevention:** Always enforce strict cryptographic verification parameters. Ensure that critical security functions, such as signature verification, do not fail open or accept bypassed inputs, and enforce valid status (e.g., `signatureValid === true`) in all callers.
