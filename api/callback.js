@@ -30,15 +30,16 @@ module.exports = async (req, res) => {
         }
 
         // Verify and extract data from SD-JWT
-        const verified = verifySDJWT(credential);
+        // Security enhancement: Enforce signature verification using UIDAI_PUBLIC_KEY
+        const verified = verifySDJWT(credential, process.env.UIDAI_PUBLIC_KEY);
 
-        if (!verified.valid) {
+        if (!verified.valid || verified.signatureValid !== true) {
             sessions[txn_id] = {
                 ...sessions[txn_id],
                 status: 'failed',
-                error: 'Invalid credential'
+                error: 'Invalid credential signature'
             };
-            return res.json({ status: 'error', message: 'Invalid credential' });
+            return res.json({ status: 'error', message: 'Invalid credential signature' });
         }
 
         const visitorData = extractVisitorData(verified.disclosures);
