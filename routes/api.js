@@ -254,8 +254,32 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
       `.trim());
         }
 
-        // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        // Verify SD-JWT with proper public key validation (Authentication Bypass Fix)
+        const publicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!publicKey) {
+            console.error('UIDAI_PUBLIC_KEY not configured. Cannot verify signature.');
+            return res.status(500).type('application/xml').send(`
+        <Response>
+          <TxnID>${sanitizeXML(txnId)}</TxnID>
+          <ResponseCode>500</ResponseCode>
+          <ResponseMsg>Server configuration error</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
+        const verificationResult = verifySDJWT(credential, publicKey);
+
+        if (verificationResult.signatureValid !== true) {
+            console.error(`Invalid signature for txnId: ${txnId}`);
+            return res.status(401).type('application/xml').send(`
+        <Response>
+          <TxnID>${sanitizeXML(txnId)}</TxnID>
+          <ResponseCode>401</ResponseCode>
+          <ResponseMsg>Invalid signature</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
