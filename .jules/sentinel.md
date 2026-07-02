@@ -1,0 +1,4 @@
+## 2024-07-02 - [Missing Cryptographic Signature Verification]
+**Vulnerability:** The SD-JWT validation utility (`utils/sd-jwt-verifier.js`) had an insecure default parameter `publicKey = null`. If not explicitly provided, it would silently skip signature verification (`signatureValid = null`) but still mark the token as `valid` if it contained claims. Endpoints (`routes/api.js` and `api/callback.js`) called this method without passing the public key, allowing any attacker to forge arbitrary credentials.
+**Learning:** Default parameters (e.g. `publicKey = null`) and non-strict verification checks can easily lead to authorization bypasses when caller APIs silently omit the key due to developer oversight or implicit assumptions.
+**Prevention:** Cryptographic verification functions should strictly require necessary keys without insecure defaults, and fail closed immediately. Token verification status MUST strictly ensure `signatureValid === true`.

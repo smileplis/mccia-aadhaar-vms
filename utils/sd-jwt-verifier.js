@@ -167,19 +167,25 @@ function decodeDisclosure(disclosure) {
  * Verify and decode an SD-JWT
  * 
  * @param {string} sdJwt - Complete SD-JWT string
- * @param {string} publicKey - UIDAI public key (PEM format) or null to skip signature verification
+ * @param {string} publicKey - UIDAI public key (PEM format)
  * @returns {Object} Verification result with claims
  */
-function verifySDJWT(sdJwt, publicKey = null) {
+function verifySDJWT(sdJwt, publicKey) {
     const result = {
         valid: false,
-        signatureValid: null,
+        signatureValid: false,
         claims: {},
         disclosures: [],
         errors: []
     };
 
     try {
+        // SECURITY: Fail closed if no public key is provided to prevent signature bypass
+        if (!publicKey) {
+            result.errors.push('CRITICAL SECURITY ERROR: Public key is missing. Signature verification cannot be performed.');
+            return result;
+        }
+
         // Step 1: Parse SD-JWT
         const { jwt: jwtToken, disclosures } = parseSDJWT(sdJwt);
 
@@ -193,16 +199,11 @@ function verifySDJWT(sdJwt, publicKey = null) {
         result.jwtPayload = decoded.payload;
         result.jwtHeader = decoded.header;
 
-        // Step 3: Verify signature (if public key provided)
-        if (publicKey) {
-            result.signatureValid = verifyJWTSignature(jwtToken, publicKey);
-            if (!result.signatureValid) {
-                result.errors.push('JWT signature verification failed');
-                return result;
-            }
-        } else {
-            // For development/testing, skip signature verification
-            result.signatureValid = null; // null indicates not verified
+        // Step 3: Verify signature
+        result.signatureValid = verifyJWTSignature(jwtToken, publicKey);
+        if (!result.signatureValid) {
+            result.errors.push('JWT signature verification failed');
+            return result;
         }
 
         // Step 4: Get _sd array from payload
@@ -234,8 +235,8 @@ function verifySDJWT(sdJwt, publicKey = null) {
             result.disclosures.push(disclosureResult);
         }
 
-        // Mark as valid if we have claims and no critical errors
-        result.valid = Object.keys(result.claims).length > 0 || result.errors.length === 0;
+        // SECURITY: Mark as valid ONLY if signature is strictly valid AND we have claims/no errors
+        result.valid = result.signatureValid === true && (Object.keys(result.claims).length > 0 || result.errors.length === 0);
 
     } catch (error) {
         result.errors.push(`Verification error: ${error.message}`);

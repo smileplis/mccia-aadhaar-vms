@@ -255,7 +255,19 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         }
 
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        // SECURITY: Pass UIDAI_PUBLIC_KEY to ensure cryptographic signature verification is performed
+        const verificationResult = verifySDJWT(credential, process.env.UIDAI_PUBLIC_KEY);
+
+        if (!verificationResult.valid) {
+            return res.status(400).type('application/xml').send(`
+        <Response>
+          <TxnID>${sanitizeXML(txnId)}</TxnID>
+          <ResponseCode>400</ResponseCode>
+          <ResponseMsg>Invalid credential signature or format</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
