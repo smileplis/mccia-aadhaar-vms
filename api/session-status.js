@@ -8,8 +8,13 @@ const sessions = global.sessions || (global.sessions = {});
 module.exports = async (req, res) => {
     const { txnId } = req.query;
 
-    if (!txnId) {
+    if (!txnId || typeof txnId !== 'string') {
         return res.status(400).json({ error: 'Transaction ID required' });
+    }
+
+    // Prevent local prototype pollution
+    if (['__proto__', 'constructor', 'prototype'].includes(txnId)) {
+        return res.status(400).json({ error: 'Invalid Transaction ID' });
     }
 
     if (req.method === 'GET') {
@@ -34,6 +39,14 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === 'POST') {
+        // Verify authorization for state updates
+        const authHeader = req.headers.authorization;
+        const apiSecret = process.env.API_SECRET;
+
+        if (!apiSecret || authHeader !== `Bearer ${apiSecret}`) {
+            return res.status(403).json({ error: 'Forbidden: Invalid or missing authentication' });
+        }
+
         // Update session status (called by callback)
         const { status, visitorData, verificationType } = req.body;
 

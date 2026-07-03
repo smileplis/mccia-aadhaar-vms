@@ -1,0 +1,5 @@
+
+## 2026-07-03 - [CRITICAL] Prevent Prototype Pollution & IDOR in Session Polling
+**Vulnerability:** The Vercel `/api/session-status.js` endpoint allowed local prototype pollution by accessing a plain object (`{}`) with an unvalidated user-controlled query parameter (`?txnId=__proto__`). In addition, the endpoint exposed an unauthenticated POST method that allowed anyone to arbitrary update the verification status of any session (IDOR / Authorization Bypass), mimicking the callback behavior.
+**Learning:** Using simple Objects for dictionary-like maps with user-controlled keys can lead to prototype pollution, potentially allowing DoS or unexpected behaviors. Furthermore, any HTTP endpoint performing state updates must be strictly authenticated, even if meant for internal system integrations.
+**Prevention:** Always validate user-provided keys to exclude dangerous properties (`__proto__`, `constructor`, `prototype`), or prefer safer structures like `Object.create(null)` or `Map()`. Ensure state-modifying endpoints (POST/PUT/DELETE) have proper authentication/authorization checks.
