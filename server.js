@@ -21,9 +21,22 @@ const app = express();
 const server = http.createServer(app);
 
 // Create Socket.io server
+const allowedOrigins = process.env.NODE_ENV === 'production'
+    ? [process.env.DOMAIN ? `https://${process.env.DOMAIN}` : '']
+    : ['http://localhost:3000', 'http://127.0.0.1:3000'];
+
+if (process.env.CALLBACK_URL) {
+    try {
+        const url = new URL(process.env.CALLBACK_URL);
+        allowedOrigins.push(url.origin);
+    } catch (e) {
+        console.error('Invalid CALLBACK_URL format for CORS setup');
+    }
+}
+
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        origin: allowedOrigins.filter(Boolean),
         methods: ['GET', 'POST']
     }
 });
