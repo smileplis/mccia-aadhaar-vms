@@ -167,10 +167,10 @@ function decodeDisclosure(disclosure) {
  * Verify and decode an SD-JWT
  * 
  * @param {string} sdJwt - Complete SD-JWT string
- * @param {string} publicKey - UIDAI public key (PEM format) or null to skip signature verification
+ * @param {string} publicKey - UIDAI public key (PEM format)
  * @returns {Object} Verification result with claims
  */
-function verifySDJWT(sdJwt, publicKey = null) {
+function verifySDJWT(sdJwt, publicKey) {
     const result = {
         valid: false,
         signatureValid: null,
@@ -178,6 +178,11 @@ function verifySDJWT(sdJwt, publicKey = null) {
         disclosures: [],
         errors: []
     };
+
+    if (!publicKey) {
+        result.errors.push('Validation error: publicKey parameter is missing or null');
+        return result;
+    }
 
     try {
         // Step 1: Parse SD-JWT
@@ -193,16 +198,11 @@ function verifySDJWT(sdJwt, publicKey = null) {
         result.jwtPayload = decoded.payload;
         result.jwtHeader = decoded.header;
 
-        // Step 3: Verify signature (if public key provided)
-        if (publicKey) {
-            result.signatureValid = verifyJWTSignature(jwtToken, publicKey);
-            if (!result.signatureValid) {
-                result.errors.push('JWT signature verification failed');
-                return result;
-            }
-        } else {
-            // For development/testing, skip signature verification
-            result.signatureValid = null; // null indicates not verified
+        // Step 3: Verify signature (strict enforcement)
+        result.signatureValid = verifyJWTSignature(jwtToken, publicKey);
+        if (!result.signatureValid) {
+            result.errors.push('JWT signature verification failed');
+            return result;
         }
 
         // Step 4: Get _sd array from payload
