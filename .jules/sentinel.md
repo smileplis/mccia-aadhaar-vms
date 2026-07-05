@@ -1,0 +1,4 @@
+## 2025-05-15 - [DOM-based XSS]
+**Vulnerability:** The application was directly injecting base64-encoded images from user input (e.g., via the `/api/mock-callback` endpoint) into the DOM using `.innerHTML` in `views/index.ejs`. This allowed potential cross-site scripting (XSS) attacks by injecting malicious attributes or tags alongside the expected base64 string, as there was no sanitation.
+**Learning:** Even fields perceived as "data URIs" or "binary representations" can be manipulated to carry XSS payloads if inserted unsafely into the DOM. Directly concatenating user input into an HTML string and setting `.innerHTML` is fundamentally insecure.
+**Prevention:** Always use safe DOM manipulation methods like `document.createElement()`, setting properties directly (e.g., `element.src = ...`), and `element.appendChild()` to ensure user input is treated strictly as data, not as executable HTML.
