@@ -255,7 +255,30 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
         }
 
         // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        const publicKey = process.env.UIDAI_PUBLIC_KEY;
+        if (!publicKey) {
+            console.error('UIDAI_PUBLIC_KEY not configured');
+            return res.status(500).type('application/xml').send(`
+        <Response>
+          <TxnID>${txnId}</TxnID>
+          <ResponseCode>500</ResponseCode>
+          <ResponseMsg>Server configuration error</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
+        const verificationResult = verifySDJWT(credential, publicKey);
+        if (!verificationResult.valid || !verificationResult.signatureValid) {
+            console.error('Invalid SD-JWT signature or structure');
+            return res.status(401).type('application/xml').send(`
+        <Response>
+          <TxnID>${txnId}</TxnID>
+          <ResponseCode>401</ResponseCode>
+          <ResponseMsg>Invalid credential signature</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session

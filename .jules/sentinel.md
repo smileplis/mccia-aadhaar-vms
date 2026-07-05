@@ -1,0 +1,4 @@
+## 2025-05-24 - [CRITICAL] Fixed SD-JWT Authentication Bypass
+**Vulnerability:** The application was skipping the signature validation when verifying SD-JWTs in `routes/api.js` and `api/callback.js` by calling `verifySDJWT(credential, null)`. This allowed an attacker to create forged credentials and bypass authentication.
+**Learning:** Even though a robust cryptographic library or utility is built (such as the SD-JWT verifier), failing to pass the required keys directly into the execution flow creates severe auth-bypass vulnerabilities. The system was failing open due to omitted cryptographic material (the public key).
+**Prevention:** Always ensure that when writing authentication verification functions, the default state should be to fail closed if keys are missing or invalid. Always enforce the requirement of the public key when parsing any signed JWT credential.
