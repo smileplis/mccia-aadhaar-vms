@@ -1,0 +1,4 @@
+## 2025-07-05 - [State-Updating Endpoint IDOR and Prototype Pollution]
+**Vulnerability:** The internal `POST /api/session-status` endpoint allowed unauthenticated users to arbitrarily modify visitor states (IDOR), and the global `sessions` object was vulnerable to prototype pollution via the `txnId` key.
+**Learning:** In-memory key-value stores used across functions in serverless environments (like Vercel) must strictly validate user-provided keys to prevent prototype pollution (`__proto__`, etc). Furthermore, endpoints intended for internal state synchronization must have authentication, even if they aren't publicly documented.
+**Prevention:** Always validate object keys against dangerous prototype properties before assignment, and require a shared secret (like `API_SECRET`) for internal webhooks or state-updating API endpoints.
