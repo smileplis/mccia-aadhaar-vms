@@ -12,6 +12,11 @@ module.exports = async (req, res) => {
         return res.status(400).json({ error: 'Transaction ID required' });
     }
 
+    // Security check: Prevent prototype pollution / property injection via txnId
+    if (['__proto__', 'constructor', 'prototype'].includes(txnId)) {
+        return res.status(400).json({ error: 'Invalid Transaction ID' });
+    }
+
     if (req.method === 'GET') {
         // Get session status (for polling)
         const session = sessions[txnId];
@@ -35,6 +40,14 @@ module.exports = async (req, res) => {
 
     if (req.method === 'POST') {
         // Update session status (called by callback)
+
+        // Authorization check: prevent unauthorized state updates
+        const authHeader = req.headers.authorization;
+        const expectedToken = process.env.INTERNAL_API_KEY;
+        if (!expectedToken || authHeader !== `Bearer ${expectedToken}`) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
         const { status, visitorData, verificationType } = req.body;
 
         sessions[txnId] = {
