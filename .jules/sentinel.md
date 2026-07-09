@@ -1,0 +1,4 @@
+## 2024-05-15 - [Authorization Bypass and Prototype Pollution in session-status]
+**Vulnerability:** Unauthenticated `POST` endpoint allowing arbitrary session state updates (IDOR/Auth Bypass) and unvalidated `txnId` allowing local prototype pollution.
+**Learning:** Endpoints created for "internal" Vercel communication but exposed on public routes can be exploited if they lack authentication. Additionally, querying unvalidated user input directly against JavaScript objects without sanitization opens the door for prototype pollution.
+**Prevention:** Remove unused or redundant endpoints. Ensure any internal communication endpoint requires an internal API key or Bearer token. Validate all dynamic keys before using them to access object properties (e.g., rejecting `__proto__`, `constructor`, `prototype`).
