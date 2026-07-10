@@ -1,0 +1,4 @@
+## 2024-07-10 - [Signature Bypass in SD-JWT Verification]
+**Vulnerability:** The SD-JWT verification function `verifySDJWT` had a default parameter `publicKey = null` that skipped signature verification if omitted, and endpoints were either not passing the key or not checking if the signature was valid. This allowed an attacker to bypass authentication by providing unsigned or self-signed SD-JWTs.
+**Learning:** Functions evaluating cryptographic signatures should strictly require valid keys, and should fail closed by default if keys are missing. Do not rely on default parameters like `null` to bypass critical security checks.
+**Prevention:** Strictly enforce required parameters for cryptographic material. Verify both the overarching validity of the payload and specifically that the signature validation succeeded before accepting the data.

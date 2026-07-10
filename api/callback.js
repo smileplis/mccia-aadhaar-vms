@@ -30,9 +30,9 @@ module.exports = async (req, res) => {
         }
 
         // Verify and extract data from SD-JWT
-        const verified = verifySDJWT(credential);
+        const verified = verifySDJWT(credential, process.env.UIDAI_PUBLIC_KEY);
 
-        if (!verified.valid) {
+        if (!verified.valid || !verified.signatureValid) {
             sessions[txn_id] = {
                 ...sessions[txn_id],
                 status: 'failed',
@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
             return res.json({ status: 'error', message: 'Invalid credential' });
         }
 
-        const visitorData = extractVisitorData(verified.disclosures);
+        const visitorData = extractVisitorData(verified.claims);
 
         // Update session with verified data
         const session = sessions[txn_id] || {};
