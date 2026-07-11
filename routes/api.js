@@ -518,7 +518,8 @@ router.post('/ocr-extract', express.json({ limit: '10mb' }), async (req, res) =>
             });
         }
 
-        console.log(`[OCR] 🔑 API Key found: ${geminiApiKey.substring(0, 10)}...`);
+        // SECURITY: Do not log any portion of the API key, even partially.
+        console.log('[OCR] 🔑 API Key configured successfully.');
 
         // Extract base64 data
         const base64Data = image.includes(',') ? image.split(',')[1] : image;
