@@ -12,6 +12,10 @@ module.exports = async (req, res) => {
         return res.status(400).json({ error: 'Transaction ID required' });
     }
 
+    if (['__proto__', 'constructor', 'prototype'].includes(txnId)) {
+        return res.status(400).json({ error: 'Invalid Transaction ID' });
+    }
+
     if (req.method === 'GET') {
         // Get session status (for polling)
         const session = sessions[txnId];
