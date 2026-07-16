@@ -254,8 +254,21 @@ router.post('/callback', express.text({ type: '*/*' }), async (req, res) => {
       `.trim());
         }
 
-        // Verify SD-JWT
-        const verificationResult = verifySDJWT(credential, null);
+        // Verify SD-JWT securely requiring the public key
+        const publicKey = process.env.UIDAI_PUBLIC_KEY;
+        const verificationResult = verifySDJWT(credential, publicKey);
+
+        if (!verificationResult.valid || verificationResult.signatureValid !== true) {
+            console.error('Invalid SD-JWT signature for txnId:', txnId);
+            return res.status(401).type('application/xml').send(`
+        <Response>
+          <TxnID>${sanitizeXML(txnId)}</TxnID>
+          <ResponseCode>401</ResponseCode>
+          <ResponseMsg>Invalid signature</ResponseMsg>
+        </Response>
+      `.trim());
+        }
+
         const visitorData = extractVisitorData(verificationResult.claims);
 
         // Update session
