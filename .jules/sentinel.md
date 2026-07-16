@@ -1,0 +1,4 @@
+## 2026-04-11 - [CRITICAL] Fail Closed on Cryptographic Signature Verification
+**Vulnerability:** SD-JWT verification bypassed signature checks by default because `verifySDJWT` in `utils/sd-jwt-verifier.js` used a default parameter of `publicKey = null` and silently marked the signature as unverified without failing the overall validity check.
+**Learning:** Cryptographic verification functions should never fail open. A missing key or default argument should result in immediate rejection, not silent skipping, as this can lead to authentication bypass if endpoints forget to supply a required key.
+**Prevention:** Remove default arguments for critical keys in cryptographic validation utilities. Explicitly require them and immediately return invalid if they are missing or falsy. Route handlers should strictly assert that `signatureValid === true` rather than just checking a generic `.valid` property.
