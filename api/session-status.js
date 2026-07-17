@@ -34,6 +34,15 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === 'POST') {
+        // Security check: Only allow updates from authorized sources
+        const authHeader = req.headers.authorization;
+        const expectedToken = process.env.API_KEY;
+
+        if (!authHeader || !authHeader.startsWith('Bearer ') || authHeader.split(' ')[1] !== expectedToken) {
+            console.warn(`[Security] Unauthorized attempt to update session status for txnId: ${txnId}`);
+            return res.status(401).json({ error: 'Unauthorized', message: 'Valid token required' });
+        }
+
         // Update session status (called by callback)
         const { status, visitorData, verificationType } = req.body;
 
